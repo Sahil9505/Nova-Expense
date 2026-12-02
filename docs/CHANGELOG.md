@@ -52,9 +52,9 @@ correctness foundation for later Phase 8 sub-phases.
   the same account balance can no longer both commit an overwrite. The loser receives a
   stable `409 CONCURRENCY_CONFLICT`; no automatic retry is performed because replaying a
   create could double-apply a balance change.
-- **Time-dependent Analytics test fixtures.** The existing test-only correction in
-  `AnalyticsApiTest` (current UTC month instead of hardcoded July 2026 dates) is
-  preserved.
+- **Time-dependent Analytics test fixtures.** `AnalyticsApiTest` derives analytics
+  fixtures from the current UTC month and budget fixtures from the current local month,
+  rather than relying on hardcoded July 2026 dates.
 
 ## [0.9.1] — Docker-based local development infrastructure
 
