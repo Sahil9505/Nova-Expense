@@ -158,17 +158,25 @@ keys so lists and the dashboard refresh automatically after a write.
 
 ## Docker (Optional)
 
-Nova does **not** require Docker. Optional assets exist for deployment only:
+Nova does **not** require Docker. The backend and frontend always run locally;
+Docker is an optional way to run **PostgreSQL only** for a reproducible database.
 
-- `docker-compose.yml` — reference compose (Postgres + services)
-- `docker/backend.Dockerfile`, `docker/frontend.Dockerfile` — optional images
-
-To use them (only if you want a containerized Postgres locally):
+- `docker-compose.infra.yml` — local-dev infrastructure (PostgreSQL on host port
+  **5433**, named volume `nova_pgdata`, healthcheck). This is the recommended
+  Docker entry point for development.
+- `docker-compose.yml` — deployment-oriented reference that builds full backend
+  and frontend images (not used for local development).
+- `docker/backend.Dockerfile`, `docker/frontend.Dockerfile` — optional images.
 
 ```bash
-docker compose up -d postgres
-# then point DATABASE_URL at the container
+docker compose -f docker-compose.infra.yml up -d
+# then export DATABASE_URL=jdbc:postgresql://localhost:5433/nova
 ```
+
+Port 5433 avoids colliding with a native PostgreSQL on 5432, and no existing
+data is touched. See **[docs/DOCKER.md](DOCKER.md)** for the full guide:
+environment loading, connecting the backend, persistence, backup/restore, and
+troubleshooting.
 
 The standard quick start does not use Docker at all.
 

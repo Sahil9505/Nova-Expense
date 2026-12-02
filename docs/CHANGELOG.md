@@ -3,6 +3,46 @@
 All notable changes to Nova are documented in this file. The format is based on
 keeping a clear record of Added, Improved, and Fixed work per release.
 
+## [0.9.1] — Docker-based local development infrastructure
+
+Adds an optional, reproducible way to run Nova's database dependency in Docker
+while the Spring Boot backend and React frontend keep running locally. This is an
+infrastructure improvement only: no application feature, API, business rule, or
+data model changed.
+
+### Added
+- **`docker-compose.infra.yml`** — infrastructure-only Compose file for local
+  development. Runs **PostgreSQL 18** (`postgres:18-alpine`, ARM64/Apple Silicon)
+  with container name `nova-postgres`, a named persistent volume `nova_pgdata`,
+  a `pg_isready` healthcheck, `restart: unless-stopped`, loopback-only host
+  binding, and a host port of **5433** so it never collides with a native
+  PostgreSQL on 5432. Passwords come from `DB_PASSWORD` (no hardcoded secrets).
+- **`docs/DOCKER.md`** — Docker development guide: prerequisites, native vs
+  Docker PostgreSQL, environment loading, starting/stopping, connecting the
+  backend, persistence, backup/restore, manual data migration, Apple Silicon
+  notes, troubleshooting, and a command cheat sheet.
+- **`.env.example`** — documented `NOVA_DOCKER_DB_PORT` (default `5433`) and the
+  Docker `DATABASE_URL` override.
+
+### Improved
+- Local database setup is reproducible without disrupting existing workflows:
+  the native PostgreSQL remains the default, and the Docker database is strictly
+  opt-in on a separate port.
+- `README.md` and `docs/DEVELOPMENT.md` now distinguish the local-dev infra
+  compose file from the deployment-oriented full-stack compose file.
+
+### Fixed
+- `AnalyticsApiTest` no longer depends on the wall clock. Its fixtures used
+  hardcoded July 2026 dates while querying the *current* month, so the four
+  aggregation assertions failed once the calendar moved on. Fixtures now derive
+  from the current UTC/local month, so the full backend suite is green
+  (175 tests). Test-only change; no production code affected (`B-INFRA-1`).
+
+### Decision
+- **Redis is intentionally not added.** Nova has no Redis or external cache
+  integration (stateless JWT auth, in-memory copilot history), so a cache
+  container would be unused. The compose file is easy to extend if that changes.
+
 ## [0.9.0] — Phase 7: AI Financial Copilot
 
 Adds a natural-language copilot that answers questions about the user's **own** financial

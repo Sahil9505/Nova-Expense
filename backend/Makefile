@@ -66,3 +66,29 @@ java:
 	$(REQUIRE_JAVA21)
 	@echo "Java 21 home: $(JAVA21_HOME)"
 	@"$(JAVA21_HOME)/bin/java" -version
+
+# ---- Docker infrastructure (optional) ----
+# Runs the infrastructure-only compose file at the repo root. These targets do
+# not affect the Java build or any existing target above. See docs/DOCKER.md.
+COMPOSE_INFRA ?= docker compose -f ../docker-compose.infra.yml
+
+.PHONY: infra-up infra-down infra-status infra-logs db-shell db-backup
+
+infra-up:
+	$(COMPOSE_INFRA) up -d
+
+infra-down:
+	$(COMPOSE_INFRA) down
+
+infra-status:
+	$(COMPOSE_INFRA) ps
+
+infra-logs:
+	$(COMPOSE_INFRA) logs -f
+
+db-shell:
+	$(COMPOSE_INFRA) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
+
+db-backup:
+	@mkdir -p ../backups
+	$(COMPOSE_INFRA) exec -T postgres sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Fc' > ../backups/nova_$$(date +%Y%m%d_%H%M%S).dump

@@ -4,7 +4,9 @@ import com.nova.finance.AbstractFinanceApiTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -20,6 +22,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AnalyticsApiTest extends AbstractFinanceApiTest {
 
     private final String password = "sup3rSecret!";
+
+    /**
+     * A UTC instant in the middle of the current UTC month. Analytics presets resolve
+     * to the current UTC month, and pinning the day to the 15th keeps the fixture
+     * inside that window regardless of when in the month the test runs.
+     */
+    private static OffsetDateTime thisMonthUtc() {
+        return OffsetDateTime.now(ZoneOffset.UTC)
+                .withDayOfMonth(15).withHour(12).withMinute(0).withSecond(0).withNano(0);
+    }
+
+    /** A UTC instant in the middle of the previous UTC month (outside the current window). */
+    private static OffsetDateTime lastMonthUtc() {
+        return thisMonthUtc().minusMonths(1);
+    }
+
+    /**
+     * A UTC instant in the middle of the current <em>local</em> calendar month. Budget
+     * windows are resolved from {@link LocalDate#now()} and projected to UTC, so the
+     * fixture is derived from the local month to match.
+     */
+    private static OffsetDateTime thisMonthForBudget() {
+        return LocalDate.now().withDayOfMonth(15).atTime(12, 0).atOffset(ZoneOffset.UTC);
+    }
 
     private String categoryId(String token, String name, String type) throws Exception {
         var list = mockMvc.perform(get("/api/categories").header("Authorization", "Bearer " + token))
@@ -41,14 +67,14 @@ class AnalyticsApiTest extends AbstractFinanceApiTest {
         String food = categoryId(token, "Food", "EXPENSE");
         String main = createAccount(token, "Main", "CHECKING", "USD", 0);
 
-        String july = OffsetDateTime.parse("2026-07-10T12:00:00Z").toString();
-        String june = OffsetDateTime.parse("2026-06-15T12:00:00Z").toString();
+        String thisMonth = thisMonthUtc().toString();
+        String lastMonth = lastMonthUtc().toString();
         createTransaction(token, Map.of("amount", 2000, "type", "INCOME",
-                "accountId", main, "categoryId", salary, "occurredAt", july));
+                "accountId", main, "categoryId", salary, "occurredAt", thisMonth));
         createTransaction(token, Map.of("amount", 500, "type", "EXPENSE",
-                "accountId", main, "categoryId", food, "occurredAt", july));
+                "accountId", main, "categoryId", food, "occurredAt", thisMonth));
         createTransaction(token, Map.of("amount", 100, "type", "EXPENSE",
-                "accountId", main, "categoryId", food, "occurredAt", june));
+                "accountId", main, "categoryId", food, "occurredAt", lastMonth));
 
         mockMvc.perform(get("/api/analytics/overview?period=monthly").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
@@ -71,7 +97,7 @@ class AnalyticsApiTest extends AbstractFinanceApiTest {
         String checking = createAccount(token, "Checking", "CHECKING", "USD", 1000);
         String savings = createAccount(token, "Savings", "SAVINGS", "USD", 500);
         String food = categoryId(token, "Food", "EXPENSE");
-        String now = OffsetDateTime.parse("2026-07-10T12:00:00Z").toString();
+        String now = thisMonthUtc().toString();
 
         createTransaction(token, Map.of("amount", 1000, "type", "EXPENSE",
                 "accountId", checking, "categoryId", food, "occurredAt", now));
@@ -89,7 +115,7 @@ class AnalyticsApiTest extends AbstractFinanceApiTest {
         String token = register(email(), password).get("accessToken");
         createAccount(token, "Checking", "CHECKING", "USD", 1000);
         String food = categoryId(token, "Food", "EXPENSE");
-        String now = OffsetDateTime.parse("2026-07-10T12:00:00Z").toString();
+        String now = thisMonthUtc().toString();
 
         createTransaction(token, Map.of("amount", 400, "type", "EXPENSE", "accountId", createAccount(token, "A", "CHECKING", "USD", 0), "categoryId", food, "occurredAt", now));
         createTransaction(token, Map.of("amount", 600, "type", "EXPENSE", "accountId", createAccount(token, "B", "CHECKING", "USD", 0), "categoryId", food, "occurredAt", now));
@@ -106,11 +132,11 @@ class AnalyticsApiTest extends AbstractFinanceApiTest {
         String token = register(email(), password).get("accessToken");
         createAccount(token, "Checking", "CHECKING", "USD", 1000);
         String food = categoryId(token, "Food", "EXPENSE");
-        String now = OffsetDateTime.parse("2026-07-10T12:00:00Z").toString();
+        String now = thisMonthForBudget().toString();
         createTransaction(token, Map.of("amount", 200, "type", "EXPENSE", "accountId", createAccount(token, "X", "CHECKING", "USD", 0), "categoryId", food, "occurredAt", now));
-        String start = java.time.LocalDate.parse("2026-07-01").toString();
+        String start = LocalDate.now().withDayOfMonth(1).toString();
         createBudget(token, Map.of("name", "Food Budget", "amount", 500, "period", "MONTHLY", "categoryId", food, "startDate", start));
-        createGoal(token, Map.of("name", "Vacation", "type", "SAVINGS", "targetAmount", 1000, "targetDate", "2026-12-31"));
+        createGoal(token, Map.of("name", "Vacation", "type", "SAVINGS", "targetAmount", 1000, "targetDate", LocalDate.now().plusMonths(6).toString()));
 
         mockMvc.perform(get("/api/analytics/budgets").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
@@ -132,7 +158,7 @@ class AnalyticsApiTest extends AbstractFinanceApiTest {
         createAccount(token, "Checking", "CHECKING", "USD", 1000);
         String salary = categoryId(token, "Salary", "INCOME");
         String food = categoryId(token, "Food", "EXPENSE");
-        String now = OffsetDateTime.parse("2026-07-10T12:00:00Z").toString();
+        String now = thisMonthUtc().toString();
         createTransaction(token, Map.of("amount", 1000, "type", "INCOME", "accountId", createAccount(token, "M", "CHECKING", "USD", 0), "categoryId", salary, "occurredAt", now));
         createTransaction(token, Map.of("amount", 200, "type", "EXPENSE", "accountId", createAccount(token, "N", "CHECKING", "USD", 0), "categoryId", food, "occurredAt", now));
 

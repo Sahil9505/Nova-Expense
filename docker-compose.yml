@@ -1,7 +1,13 @@
 # OPTIONAL — Nova does NOT require Docker to run.
-# The supported local quick start uses local Java + Node + a remote PostgreSQL
-# (see docs/DEVELOPMENT.md). This compose file is provided only for convenience
-# when deploying in containers.
+# This file builds FULL application images (PostgreSQL + backend + frontend) and
+# is a deployment reference only.
+#
+# For LOCAL DEVELOPMENT use the infrastructure-only file instead:
+#   docker compose -f docker-compose.infra.yml up -d
+# (see docs/DOCKER.md). The backend and frontend are run on the host.
+#
+# The supported local quick start uses local Java + Node + a reachable PostgreSQL
+# (see docs/DEVELOPMENT.md).
 
 services:
   postgres:
