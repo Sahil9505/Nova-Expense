@@ -1,0 +1,54 @@
+# Nova — local development infrastructure (Docker)
+#
+# Scope: INFRASTRUCTURE ONLY. The Spring Boot backend and React frontend run on
+# the host (see docs/DOCKER.md). This is intentionally separate from the
+# deployment-oriented docker-compose.yml, which builds full application images.
+#
+# PostgreSQL is published on host port 5433 by default so it does NOT collide
+# with a native PostgreSQL already listening on 5432. Override the host port
+# with NOVA_DOCKER_DB_PORT if 5433 is taken.
+#
+# Usage:
+#   docker compose -f docker-compose.infra.yml up -d
+#   docker compose -f docker-compose.infra.yml ps
+#   docker compose -f docker-compose.infra.yml logs -f
+#   docker compose -f docker-compose.infra.yml down
+#
+# Data persists in the named volume `nova_pgdata`. NEVER run `down -v` unless
+# you intentionally want to delete the database.
+
+name: nova-infra
+
+services:
+  postgres:
+    # PostgreSQL 18 matches the project's Flyway support (flyway-database-postgresql
+    # 12.6.0 supports PG 18). The official image is multi-arch (ARM64 / Apple Silicon).
+    image: postgres:18-alpine
+    container_name: nova-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nova}
+      POSTGRES_USER: ${DB_USERNAME:-nova}
+      # No hardcoded password: set DB_PASSWORD in .env (see .env.example).
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env (see .env.example)}
+    ports:
+      # Bind to loopback only — do not expose the database on the LAN.
+      - "127.0.0.1:${NOVA_DOCKER_DB_PORT:-5433}:5432"
+    volumes:
+      # PostgreSQL 18+ stores data under a version-specific subdirectory, so the
+      # volume mounts the parent (/var/lib/postgresql), not /var/lib/postgresql/data.
+      # See https://github.com/docker-library/postgres/pull/1259
+      - nova_pgdata:/var/lib/postgresql
+    healthcheck:
+      # $$ escapes Compose interpolation so pg_isready reads the container's own
+      # POSTGRES_USER / POSTGRES_DB environment variables.
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    shm_size: 128mb
+
+volumes:
+  nova_pgdata:
+    name: nova_pgdata

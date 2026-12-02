@@ -433,12 +433,24 @@ cd frontend && npm run build
 
 ## Docker (Optional)
 
-Docker is **not required** for local development. Optional assets are provided for deployment convenience:
+Docker is **not required** for local development, but it can run **PostgreSQL
+only** for a reproducible database while the backend and frontend stay on the host.
 
-- `docker-compose.yml` — optional Postgres + services (reference only)
+- `docker-compose.infra.yml` — local-dev infrastructure: PostgreSQL 18 on host
+  port **5433**, named volume `nova_pgdata`, healthcheck (recommended for development)
+- `docker-compose.yml` — deployment-oriented reference that builds full backend
+  and frontend images (not used for local development)
 - `docker/backend.Dockerfile`, `docker/frontend.Dockerfile` — optional images
 
-The quick start above does not use Docker. See `docs/DEVELOPMENT.md` for details.
+```bash
+docker compose -f docker-compose.infra.yml up -d
+# then export DATABASE_URL=jdbc:postgresql://localhost:5433/nova
+```
+
+Port 5433 keeps the container clear of a native PostgreSQL on 5432, and no
+existing data is touched. See **[docs/DOCKER.md](docs/DOCKER.md)** for setup,
+persistence, backup/restore, and troubleshooting. The quick start above does not
+use Docker.
 
 ---
 

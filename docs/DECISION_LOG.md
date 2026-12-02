@@ -848,3 +848,64 @@ rationale.
   OpenRouter. (2) Works, but `ChatClient` already provides retries, observation, and
   options mapping; reusing it keeps the new gateway structurally identical to the old
   one and avoids hand-rolled HTTP/JSON plumbing.
+
+## D-INFRA-1 — Local development uses an infrastructure-only Compose file
+
+- **Date:** 2026-12-02
+- **Decision:** Local development infrastructure lives in a dedicated
+  `docker-compose.infra.yml` that runs **PostgreSQL only**. The backend and
+  frontend continue to run on the host. The existing `docker-compose.yml`
+  (full backend + frontend images) is retained as a deployment reference and is
+  not used for local development.
+- **Reason:** The task scope is to containerize infrastructure dependencies, not
+  the whole application. A separate infra file keeps the fast host workflow
+  (hot reload, IDE debugging) and prevents developers from accidentally
+  rebuilding full app images just to get a database.
+- **Alternatives considered:**
+  1. Add a `postgres` service to the existing `docker-compose.yml` and rely on it
+     for local development.
+  2. Containerize the backend and frontend as well.
+- **Why alternatives were rejected:** (1) The existing compose maps PostgreSQL to
+  host port 5432, which collides with a native PostgreSQL already in use, and it
+  bundles app images. (2) Full application containerization is explicitly out of
+  scope and would slow the development loop.
+
+## D-INFRA-2 — Docker PostgreSQL is opt-in on host port 5433; native remains the default
+
+- **Date:** 2026-12-02
+- **Decision:** The Docker PostgreSQL is published on host port **5433** (not
+  5432), and the native PostgreSQL workflow remains the default
+  (`application-local.yml` still defaults to `localhost:5432/nova`). Using the
+  container requires exporting `DATABASE_URL=jdbc:postgresql://localhost:5433/nova`.
+- **Reason:** A native PostgreSQL 18 instance with existing data is already
+  running on 5432. Publishing the container on 5432 would collide with it or
+  force the developer to stop their database. Port 5433 introduces a reproducible
+  Docker database **without losing data or disrupting the existing workflow**, and
+  without any automatic migration or destructive command.
+- **Alternatives considered:**
+  1. Move PostgreSQL to Docker on port 5432 and stop the native instance.
+  2. Automatically dump/restore native data into the container.
+- **Why alternatives were rejected:** (1) Disrupts the current workflow and risks
+  data loss if the native cluster is stopped or reconfigured. (2) Automatic data
+  migration is unsafe and was explicitly prohibited; migration is documented as a
+  manual, opt-in step in `docs/DOCKER.md`.
+
+## D-INFRA-3 — PostgreSQL 18 image, and no Redis
+
+- **Date:** 2026-12-02
+- **Decision:** Use `postgres:18-alpine` (multi-arch, ARM64) to match the
+  project's Flyway PostgreSQL support (`flyway-database-postgresql` 12.6.0 supports
+  PG 18) and the developer's native PG 18. Do **not** add Redis or any other
+  infrastructure service.
+- **Reason:** Nova has no Redis/cache integration — auth is stateless JWT,
+  refresh tokens are hashed rows in PostgreSQL, and copilot conversation history
+  is a bounded in-memory map. A cache container would consume memory and disk
+  without being used. Alpine keeps the image and footprint small for an M1/256 GB
+  machine.
+- **Alternatives considered:**
+  1. Add Redis "for future use".
+  2. Use a larger non-alpine or `latest` image.
+- **Why alternatives were rejected:** (1) Unused infrastructure violates the
+  "don't assume a service is required" rule; the compose file is easy to extend
+  when a real requirement appears. (2) Pinning an explicit version and using the
+  slim Alpine variant keeps pulls small and behavior reproducible.
