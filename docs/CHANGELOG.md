@@ -31,6 +31,13 @@ data model changed.
 - `README.md` and `docs/DEVELOPMENT.md` now distinguish the local-dev infra
   compose file from the deployment-oriented full-stack compose file.
 
+### Fixed
+- `AnalyticsApiTest` no longer depends on the wall clock. Its fixtures used
+  hardcoded July 2026 dates while querying the *current* month, so the four
+  aggregation assertions failed once the calendar moved on. Fixtures now derive
+  from the current UTC/local month, so the full backend suite is green
+  (175 tests). Test-only change; no production code affected (`B-INFRA-1`).
+
 ### Decision
 - **Redis is intentionally not added.** Nova has no Redis or external cache
   integration (stateless JWT auth, in-memory copilot history), so a cache

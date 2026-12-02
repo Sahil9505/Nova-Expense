@@ -5,23 +5,27 @@ moved to **Fixed Bugs** with the version they were resolved in.
 
 ## Open Bugs
 
-### B-INFRA-1 — Analytics API tests are time-dependent (test-only)
+None known.
+
+## Fixed Bugs
+
+### B-INFRA-1 — Analytics API tests were time-dependent (test-only)
 - **Severity:** Low (test-only; no runtime impact)
-- **Symptom:** `AnalyticsApiTest` fails 4 assertions
+- **Symptom:** `AnalyticsApiTest` failed 4 assertions
   (`overviewReflectsRealTransactions`, `accountFilterScopesAggregation`,
   `categoryFilterScopesAggregation`, `budgetsAndGoalsReuseExistingEngines`) with
   messages like `expected:<2000> but was:<0>`.
-- **Root cause:** The fixtures create transactions dated **July 2026**
-  (`2026-07-10`) but query `?period=monthly`, which resolves to the *current*
-  calendar month. Once the calendar moved past July 2026 (observed 2026-12-02),
-  the July fixtures fall outside the window and the aggregations return 0.
-- **Scope:** Pre-existing and unrelated to the Docker infrastructure work — no
-  backend code was modified. The other 171 backend tests pass.
-- **Suggested fix (not applied here):** Derive fixture dates from
-  `OffsetDateTime.now()` (or query an explicit date range) instead of hardcoding
-  a month.
-
-## Fixed Bugs
+- **Root cause:** The fixtures created transactions dated **July 2026**
+  (`2026-07-10`) but queried `?period=monthly`, which resolves to the *current*
+  calendar month. Once the calendar moved past July 2026, the July fixtures fell
+  outside the window and the aggregations returned 0.
+- **Fix:** Fixtures are now derived from the current date. Analytics assertions use
+  `OffsetDateTime.now(ZoneOffset.UTC)` pinned to the 15th of the current UTC month
+  (matching the controller's UTC windows); the budget assertion uses the current
+  local month (matching `BudgetPeriods`, which resolves from `LocalDate.now()`); and
+  the goal target date is `LocalDate.now().plusMonths(6)`. No production code
+  changed.
+- **Resolved in:** v0.9.1
 
 ### B-7-1 — Missing Gemini key must not crash application startup
 - **Severity:** High
