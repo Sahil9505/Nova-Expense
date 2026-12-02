@@ -3,6 +3,59 @@
 All notable changes to Nova are documented in this file. The format is based on
 keeping a clear record of Added, Improved, and Fixed work per release.
 
+## [0.10.0] — Phase 8.0: Financial Correctness Foundation
+
+Hardens the existing financial core before automation arrives. Account balances now
+carry optimistic-locking protection, financial services use an injectable clock, and
+Nova has one explicit timezone and financial-date policy. No API shape, workflow, or
+stored user timezone value changes; this is an additive correctness foundation for
+later Phase 8 sub-phases.
+
+### Added
+- **Account concurrency protection.** `Account` now has a JPA `@Version` column
+  (`accounts.version`), applied through the additive `V8__account_optimistic_version.sql`
+  migration. A concurrent writer that read a stale balance fails instead of silently
+  overwriting another writer's change. Existing accounts keep their balances and start
+  at version `0`.
+- **Stable concurrency error.** `ErrorCode.CONCURRENCY_CONFLICT` (HTTP 409) and a
+  `GlobalExceptionHandler` mapping for optimistic-lock failures return the standard
+  `ApiResponse`/`ApiError` envelope. Failed attempts roll back completely; the API never
+  exposes SQL, version values, or entity names.
+- **Explicit clock infrastructure.** `ClockConfig` exposes an injectable `java.time.Clock`
+  (`Clock.systemDefaultZone()` in production). Tests can substitute a fixed clock via
+  `@TestConfiguration` + `@Primary`. Transaction timestamps and the date-sensitive
+  transaction, budget, goal, dashboard, analytics, copilot-period, receipt, and report
+  paths now read the injected clock.
+- **Timezone policy.** `TimeZonePolicy` accepts only real IANA zone identifiers such as
+  `Asia/Kolkata` and `America/New_York`; fixed offsets and unknown values are rejected.
+  `null`/blank means "absent" and falls back to UTC when a local financial date is
+  resolved. Profile updates validate timezone input instead of storing arbitrary text.
+- **Financial date rules.** `FinancialDates` provides pure, reusable month-end anchoring
+  (`Jan 31 → Feb 28/29 → Mar 31`), leap-day recurrence, day-of-month clamping, and
+  zone-aware start-of-day/round-trip conversion. Date-only values remain separate from
+  UTC timestamps.
+- **Tests.** `TimeZonePolicyTest`, `FinancialDatesTest`, `ClockInjectionTest`,
+  `UserProfileTimeZoneTest`, and `AccountConcurrencyTest` cover UTC, Asia/Kolkata,
+  America/New_York, both US daylight-saving transitions, invalid/absent timezones,
+  month-end/leap-year rules, fixed-clock determinism, and real multi-threaded account
+  balance updates and transfers.
+
+### Improved
+- **Atomic transaction writes.** Existing transaction CRUD, income/expense balance
+  effects, transfer semantics, and ownership checks are unchanged. Account updates and
+  transaction persistence still share one database transaction.
+- **Deterministic date testing.** Date calculations previously depended on the JVM wall
+  clock; they now do so through one injectable seam without changing default behaviour.
+
+### Fixed
+- **Silent lost updates under concurrent balance changes.** Two transactions that read
+  the same account balance can no longer both commit an overwrite. The loser receives a
+  stable `409 CONCURRENCY_CONFLICT`; no automatic retry is performed because replaying a
+  create could double-apply a balance change.
+- **Time-dependent Analytics test fixtures.** The existing test-only correction in
+  `AnalyticsApiTest` (current UTC month instead of hardcoded July 2026 dates) is
+  preserved.
+
 ## [0.9.1] — Docker-based local development infrastructure
 
 Adds an optional, reproducible way to run Nova's database dependency in Docker

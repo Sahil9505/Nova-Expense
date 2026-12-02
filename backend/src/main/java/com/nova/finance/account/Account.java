@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -68,6 +69,16 @@ public class Account extends BaseEntity {
 
     @Column(length = 64)
     private String icon;
+
+    /**
+     * Optimistic-locking version. Every balance mutation (transaction create,
+     * update, delete, transfer, or a direct account edit) increments this value.
+     * A concurrent writer that read a stale balance fails its update instead of
+     * silently overwriting the other writer's change.
+     */
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     public Account(User user, String name, Type type, String currency, BigDecimal balance) {
         this.user = user;

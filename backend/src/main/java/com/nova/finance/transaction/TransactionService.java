@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,18 +46,21 @@ public class TransactionService {
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
     private final TransactionMapper transactionMapper;
+    private final Clock clock;
 
     public TransactionService(
             TransactionRepository transactionRepository,
             AccountRepository accountRepository,
             CategoryRepository categoryRepository,
             UserRepository userRepository,
-            TransactionMapper transactionMapper) {
+            TransactionMapper transactionMapper,
+            Clock clock) {
         this.transactionRepository = transactionRepository;
         this.accountRepository = accountRepository;
         this.categoryRepository = categoryRepository;
         this.userRepository = userRepository;
         this.transactionMapper = transactionMapper;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -109,7 +113,7 @@ public class TransactionService {
         transaction.setMerchant(blankToNull(request.merchant()));
         transaction.setDescription(blankToNull(request.note()));
         transaction.setTags(blankToNull(request.tags()));
-        transaction.setOccurredAt(request.occurredAt() != null ? request.occurredAt() : OffsetDateTime.now());
+        transaction.setOccurredAt(request.occurredAt() != null ? request.occurredAt() : OffsetDateTime.now(clock));
 
         Account account;
         Account destination = null;

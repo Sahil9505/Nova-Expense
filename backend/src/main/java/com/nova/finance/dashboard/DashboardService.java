@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
@@ -38,16 +39,19 @@ public class DashboardService {
     private final TransactionRepository transactionRepository;
     private final TransactionMapper transactionMapper;
     private final UserRepository userRepository;
+    private final Clock clock;
 
     public DashboardService(
             AccountRepository accountRepository,
             TransactionRepository transactionRepository,
             TransactionMapper transactionMapper,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            Clock clock) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.transactionMapper = transactionMapper;
         this.userRepository = userRepository;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +60,7 @@ public class DashboardService {
 
         BigDecimal totalBalance = accountRepository.sumActiveBalanceByUserId(userId);
 
-        YearMonth current = YearMonth.now();
+        YearMonth current = YearMonth.now(clock);
         OffsetDateTime monthStart = current.atDay(1).atStartOfDay().atOffset(ZoneOffset.UTC);
         OffsetDateTime monthEnd = current.plusMonths(1).atDay(1).atStartOfDay().atOffset(ZoneOffset.UTC);
 

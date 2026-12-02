@@ -849,6 +849,114 @@ rationale.
   options mapping; reusing it keeps the new gateway structurally identical to the old
   one and avoids hand-rolled HTTP/JSON plumbing.
 
+## D-8-1 — Account balances use `@Version` optimistic locking, with no blind retry
+
+- **Date:** 2026-12-02
+- **Decision:** Add a JPA `@Version` field to `Account`, backed by
+  `accounts.version BIGINT NOT NULL DEFAULT 0` in the additive
+  `V8__account_optimistic_version.sql` migration. A concurrent writer that read a
+  stale balance fails its flush. Map the failure to a stable
+  `409 CONCURRENCY_CONFLICT` API error. Do **not** retry automatically.
+- **Reason:** Balances are running totals mutated in Java and persisted through dirty
+  checking; two writers that read the same balance could otherwise silently overwrite
+  each other (a lost update). Optimistic locking is the smallest change that detects
+  this while leaving the existing transaction/transfer logic and ownership checks
+  intact. Postgres row locks or pessimistic `SELECT … FOR UPDATE` would hold locks for
+  the whole request and add contention.
+- **Alternatives considered:**
+  1. Pessimistic row locking (`@Lock(PESSIMISTIC_WRITE)` / `SELECT … FOR UPDATE`).
+  2. An atomic `UPDATE accounts SET balance = balance + :delta`.
+  3. Retry the failed transaction internally.
+- **Why alternatives were rejected:** (1) Increases lock contention and requires
+  care with transfer lock ordering. (2) Hand-written delta updates bypass the entity
+  model and make update/delete/transfer effects easy to get wrong. (3) A blind replay
+  of a request that creates a transaction could apply the balance change twice; the
+  correct behaviour is to surface the conflict and let the client decide.
+- **Impact:** Concurrent losers receive `CONCURRENCY_CONFLICT`; the whole database
+  transaction rolls back, so a failed attempt leaves neither a transaction row nor a
+  balance change. Existing accounts keep their balance and start at version `0`.
+
+## D-8-2 — One injectable `Clock`; production uses the system default zone
+
+- **Date:** 2026-12-02
+- **Decision:** Provide a single `java.time.Clock` bean (`ClockConfig`,
+  `Clock.systemDefaultZone()` in production). New Phase 8 date-sensitive code depends
+  on the injected clock instead of calling `now()` statically. Tests substitute a
+  fixed clock with `@TestConfiguration` + `@Primary`.
+- **Reason:** Date logic was untestable and could depend on the machine's wall clock.
+  A single seam makes month boundaries, overdue status, and analytics windows
+  deterministic in tests. Using the system default zone preserves the existing
+  behaviour of `LocalDate.now()` / `YearMonth.now()`; code that needs UTC (analytics
+  and copilot windows) explicitly projects `clock.instant()` to `ZoneOffset.UTC`.
+- **Alternatives considered:**
+  1. Make the production clock always UTC.
+  2. Inject `Clock` ad hoc per service without a shared bean.
+- **Why alternatives were rejected:** (1) Would silently change user-facing "today"
+  on servers not running in UTC. (2) Duplicates configuration and makes zone policy
+  ambiguous. One bean gives one place to reason about the default.
+- **Impact:** No behaviour change by default; tests can freeze time. UTC timestamp
+  fields remain instants and are unaffected.
+
+## D-8-3 — Timezone policy: real IANA IDs only, UTC only as the absent-value fallback
+
+- **Date:** 2026-12-02
+- **Decision:** `TimeZonePolicy` accepts only identifiers present in
+  `ZoneId.getAvailableZoneIds()` (for example `Asia/Kolkata`,
+  `America/New_York`). Fixed offsets (`+05:30`) and unknown values are rejected.
+  `null`/blank means "not set" and is stored as `null`; when a local financial date
+  must be resolved for an unset user it falls back to UTC. Profile updates validate
+  and normalise the value, returning `400 BAD_REQUEST` for invalid input.
+- **Reason:** Storing arbitrary text produces latent failures at report/schedule time.
+  Real IANA zones (rather than raw offsets) preserve DST rules, which matters for
+  local-date boundaries. Treating "absent" differently from "invalid" avoids silently
+  accepting garbage while still letting existing users without a timezone work.
+- **Alternatives considered:**
+  1. Accept any string and fail later.
+  2. Accept fixed offsets as well as regions.
+  3. Default absent users to a guessed zone.
+- **Why alternatives were rejected:** (1) Defers the error to an unrelated feature.
+  (2) Offsets lose DST and are not stable identities. (3) Guessing is surprising and
+  not verifiable.
+- **Impact:** Existing stored values are untouched until the user edits their
+  profile; no retroactive timestamp changes. The API returns the normalised zone id.
+
+## D-8-4 — Financial dates are date-only; month-end anchoring never drifts
+
+- **Date:** 2026-12-02
+- **Decision:** `FinancialDates` provides pure helpers: monthly occurrences anchored
+  to the original requested date (`anchor.plusMonths(n)`), day-of-month clamping, and
+  zone-aware start-of-day conversion. Financial dates stay `LocalDate`; they become
+  instants only at the user's zone boundary.
+- **Reason:** The classic recurrence bug is clamping once and then anchoring to the
+  clamped date, so `Jan 31 → Feb 28 → Mar 28` permanently loses the 31st. Anchoring to
+  the original date makes February clamp to 28/29 and March return to 31. Keeping
+  dates separate from UTC timestamps prevents a date shifting a day when converted.
+- **Alternatives considered:**
+  1. Anchor each occurrence to the previous (clamped) occurrence.
+  2. Store financial dates as UTC instants.
+- **Why alternatives were rejected:** (1) Causes permanent drift. (2) A date-only
+  value has no time or zone; storing it as an instant invites off-by-one-day bugs.
+- **Impact:** Later Phase 8 scheduling/recurrence work can reuse these rules without
+  re-deriving them. Month-end, leap-year, and DST round-trips are covered by tests.
+
+## D-8-5 — Phase 8.0 ships the foundation only, with no feature behaviour change
+
+- **Date:** 2026-12-02
+- **Decision:** Limit this phase to concurrency protection, the clock seam, timezone
+  validation, and financial-date utilities/tests. Do not implement recurring
+  transactions, scheduled jobs, notifications, or any Phase 8A–8E feature.
+- **Reason:** Correctness primitives are a prerequisite for automation; building
+  features on an unprotected balance or an untestable clock would bake in defects.
+  Keeping the phase small makes the changes reviewable and backward compatible.
+- **Alternatives considered:**
+  1. Combine the foundation with the first automation feature.
+  2. Skip the migration and rely on application-level checks.
+- **Why alternatives were rejected:** (1) Blurs review scope and risks shipping
+  half-tested automation. (2) Application checks alone cannot prevent a lost update
+  between two transactions.
+- **Impact:** No endpoint, payload, or workflow changes. The only schema change is the
+  additive `accounts.version` column.
+
 ## D-INFRA-1 — Local development uses an infrastructure-only Compose file
 
 - **Date:** 2026-12-02

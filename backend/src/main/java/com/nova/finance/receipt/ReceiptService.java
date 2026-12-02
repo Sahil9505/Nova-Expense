@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -52,6 +53,7 @@ public class ReceiptService {
     private final UserRepository userRepository;
     private final TransactionService transactionService;
     private final TransactionMapper transactionMapper;
+    private final Clock clock;
 
     public ReceiptService(
             ReceiptRepository receiptRepository,
@@ -61,7 +63,8 @@ public class ReceiptService {
             ReceiptMapper receiptMapper,
             UserRepository userRepository,
             TransactionService transactionService,
-            TransactionMapper transactionMapper) {
+            TransactionMapper transactionMapper,
+            Clock clock) {
         this.receiptRepository = receiptRepository;
         this.storage = storage;
         this.validationService = validationService;
@@ -70,6 +73,7 @@ public class ReceiptService {
         this.userRepository = userRepository;
         this.transactionService = transactionService;
         this.transactionMapper = transactionMapper;
+        this.clock = clock;
     }
 
     /** Uploads and stores a receipt. Returns the stored receipt (status {@code UPLOADED}). */
@@ -186,13 +190,13 @@ public class ReceiptService {
         ReceiptExtractedFields fields = receipt.getExtractedFields();
         if (fields == null) {
             return new CreateTransactionRequest(
-                    null, Type.EXPENSE, null, null, null, null, null, null, null, OffsetDateTime.now());
+                    null, Type.EXPENSE, null, null, null, null, null, null, null, OffsetDateTime.now(clock));
         }
         BigDecimal amount = valueOf(fields.getTotal() != null ? fields.getTotal() : fields.getSubtotal());
         String currency = fields.getCurrency() != null ? fields.getCurrency().getValue() : null;
         OffsetDateTime occurredAt = fields.getDate() != null && fields.getDate().getValue() != null
                 ? parseDate(fields.getDate().getValue())
-                : OffsetDateTime.now();
+                : OffsetDateTime.now(clock);
         String merchant = fields.getMerchant() != null ? fields.getMerchant().getValue() : null;
         return new CreateTransactionRequest(
                 amount,
@@ -211,7 +215,7 @@ public class ReceiptService {
         try {
             return java.time.LocalDate.parse(isoDate).atStartOfDay().atOffset(java.time.ZoneOffset.UTC);
         } catch (RuntimeException exception) {
-            return OffsetDateTime.now();
+            return OffsetDateTime.now(clock);
         }
     }
 

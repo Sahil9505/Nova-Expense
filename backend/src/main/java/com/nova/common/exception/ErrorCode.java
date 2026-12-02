@@ -11,6 +11,8 @@ public enum ErrorCode {
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "The requested resource was not found."),
     VALIDATION_ERROR(HttpStatus.BAD_REQUEST, "One or more fields are invalid."),
     CONFLICT(HttpStatus.CONFLICT, "The request conflicts with the current state."),
+    CONCURRENCY_CONFLICT(HttpStatus.CONFLICT,
+            "This record changed while your request was being processed. Please retry."),
     BAD_REQUEST(HttpStatus.BAD_REQUEST, "The request could not be processed."),
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "Authentication is required to access this resource."),
     INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "The presented token is invalid or expired."),

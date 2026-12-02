@@ -3,6 +3,7 @@ package com.nova.user;
 import com.nova.auth.security.RefreshTokenService;
 import com.nova.common.exception.BadRequestException;
 import com.nova.common.exception.ResourceNotFoundException;
+import com.nova.common.time.TimeZonePolicy;
 import com.nova.user.mapper.UserMapper;
 import com.nova.user.web.dto.ChangePasswordRequest;
 import com.nova.user.web.dto.UpdateProfileRequest;
@@ -51,7 +52,11 @@ public class UserService {
             user.setPreferredCurrency(request.preferredCurrency().toUpperCase());
         }
         if (request.timezone() != null) {
-            user.setTimezone(request.timezone());
+            try {
+                user.setTimezone(TimeZonePolicy.normalize(request.timezone()));
+            } catch (IllegalArgumentException exception) {
+                throw new BadRequestException(exception.getMessage());
+            }
         }
         if (request.avatarUrl() != null) {
             user.setAvatarUrl(request.avatarUrl());

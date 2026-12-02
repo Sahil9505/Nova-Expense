@@ -56,6 +56,7 @@ registration and cannot be deleted.
 | `institution` | `varchar(120)` | nullable |
 | `color` | `varchar(32)` | nullable |
 | `icon` | `varchar(64)` | nullable |
+| `version` | `bigint` | not null, default `0`; JPA `@Version` optimistic lock (V8) |
 | `created_at` / `updated_at` | `timestamptz` | audit |
 
 `type` is the enum `CASH`, `CHECKING`, `SAVINGS`, `CREDIT_CARD`, `WALLET`.
@@ -83,7 +84,10 @@ The `amount` is stored positive; direction is implied by `type`. For `TRANSFER`,
 `account_id` is the source and `destination_account_id` is the target; `category_id`
 is `null`. For `INCOME`/`EXPENSE`, `destination_account_id` is `null` and
 `category_id` must match the transaction type. Account balances are kept in sync
-with transactions by the transaction service.
+with transactions by the transaction service inside one database transaction.
+Concurrent balance writers are protected by `accounts.version` optimistic locking
+(Phase 8.0 / V8); a stale writer fails with `CONCURRENCY_CONFLICT` rather than
+overwriting the other change, and its transaction row is rolled back with it.
 
 ### `budgets`
 | Column | Type | Notes |
@@ -172,6 +176,19 @@ all changes ship as new migrations.
 | `created_at` / `updated_at` | `timestamptz` | audit |
 
 Unique: `token_hash`. Indexes: `(user_id)`, `(token_hash)`.
+
+---
+
+## Phase 8.0 Schema (V8)
+
+`V8__account_optimistic_version.sql` is additive and backward compatible:
+
+- `accounts` gains `version BIGINT NOT NULL DEFAULT 0`, mapped by
+  `Account.@Version`. Every balance mutation increments it, so two concurrent writers
+  that read the same balance cannot both commit. The losing transaction rolls back and
+  the API returns `409 CONCURRENCY_CONFLICT`. Existing rows keep their balance and
+  start at version `0`.
+- No other columns, tables, constraints, or indexes change. V1–V7 are never edited.
 
 ---
 

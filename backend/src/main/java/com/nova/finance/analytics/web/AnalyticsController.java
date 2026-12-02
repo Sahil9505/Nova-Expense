@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -49,14 +50,17 @@ public class AnalyticsController {
     private final AnalyticsService analyticsService;
     private final ReportExportService reportExportService;
     private final UserRepository userRepository;
+    private final Clock clock;
 
     public AnalyticsController(
             AnalyticsService analyticsService,
             ReportExportService reportExportService,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            Clock clock) {
         this.analyticsService = analyticsService;
         this.reportExportService = reportExportService;
         this.userRepository = userRepository;
+        this.clock = clock;
     }
 
     @GetMapping("/overview")
@@ -137,7 +141,7 @@ public class AnalyticsController {
         AnalyticsOverviewResponse overview = analyticsService.overview(filter, currency);
         byte[] bytes = reportExportService.export(overview, request);
 
-        String filename = "nova-analytics-" + LocalDate.now() + "." + reportExportService.fileExtension(format);
+        String filename = "nova-analytics-" + LocalDate.now(clock) + "." + reportExportService.fileExtension(format);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .contentType(MediaType.parseMediaType(reportExportService.contentType(format)))
@@ -154,7 +158,7 @@ public class AnalyticsController {
         OffsetDateTime fromDt = from != null ? OffsetDateTime.parse(from) : null;
         OffsetDateTime toDt = to != null ? OffsetDateTime.parse(to) : null;
         if (fromDt == null || toDt == null) {
-            OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+            OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
             if ("weekly".equalsIgnoreCase(period)) {
                 LocalDate start = now.toLocalDate().with(java.time.DayOfWeek.MONDAY);
                 fromDt = start.atStartOfDay().atOffset(ZoneOffset.UTC);
