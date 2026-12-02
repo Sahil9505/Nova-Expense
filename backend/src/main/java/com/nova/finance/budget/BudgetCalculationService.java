@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -40,16 +41,19 @@ public class BudgetCalculationService {
     private final TransactionRepository transactionRepository;
     private final BudgetProperties thresholds;
     private final BudgetMapper budgetMapper;
+    private final Clock clock;
 
     public BudgetCalculationService(
             BudgetRepository budgetRepository,
             TransactionRepository transactionRepository,
             BudgetProperties thresholds,
-            BudgetMapper budgetMapper) {
+            BudgetMapper budgetMapper,
+            Clock clock) {
         this.budgetRepository = budgetRepository;
         this.transactionRepository = transactionRepository;
         this.thresholds = thresholds;
         this.budgetMapper = budgetMapper;
+        this.clock = clock;
     }
 
     /**
@@ -61,7 +65,7 @@ public class BudgetCalculationService {
      */
     @Transactional(readOnly = true)
     public BudgetSummaryResponse summary(UUID userId, String currency) {
-        return summary(userId, currency, LocalDate.now());
+        return summary(userId, currency, LocalDate.now(clock));
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +127,7 @@ public class BudgetCalculationService {
     /** Per-budget intelligence for a single owned budget, resolved to "today". */
     @Transactional(readOnly = true)
     public BudgetMetricsResponse metrics(UUID userId, UUID budgetId) {
-        return metrics(userId, budgetId, LocalDate.now());
+        return metrics(userId, budgetId, LocalDate.now(clock));
     }
 
     @Transactional(readOnly = true)

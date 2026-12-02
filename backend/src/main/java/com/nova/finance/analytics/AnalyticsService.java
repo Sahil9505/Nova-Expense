@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -64,14 +65,17 @@ public class AnalyticsService {
     private final TransactionRepository transactionRepository;
     private final BudgetCalculationService budgetCalculationService;
     private final GoalService goalService;
+    private final Clock clock;
 
     public AnalyticsService(
             TransactionRepository transactionRepository,
             BudgetCalculationService budgetCalculationService,
-            GoalService goalService) {
+            GoalService goalService,
+            Clock clock) {
         this.transactionRepository = transactionRepository;
         this.budgetCalculationService = budgetCalculationService;
         this.goalService = goalService;
+        this.clock = clock;
     }
 
     /**
@@ -94,7 +98,7 @@ public class AnalyticsService {
 
         return new AnalyticsOverviewResponse(
                 spending, cashFlow, categories, budgets, goals,
-                currency, java.time.Instant.now(),
+                currency, clock.instant(),
                 resolved.from(), resolved.to(),
                 resolved.accountId(), resolved.categoryId());
     }
@@ -250,7 +254,7 @@ public class AnalyticsService {
         OffsetDateTime from = filter.from();
         OffsetDateTime to = filter.to();
         if (from == null || to == null) {
-            OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+            OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
             if (from == null) {
                 from = now.minusMonths(DEFAULT_SPAN_MONTHS).withDayOfMonth(1).toLocalDate()
                         .atStartOfDay().atOffset(ZoneOffset.UTC);

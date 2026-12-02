@@ -1,5 +1,6 @@
 package com.nova.ai;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -18,25 +19,36 @@ public class PeriodResolver {
 
     private static final ZoneOffset UTC = ZoneOffset.UTC;
 
+    private final Clock clock;
+
+    public PeriodResolver(Clock clock) {
+        this.clock = clock;
+    }
+
     /** Current calendar month, from the 1st at 00:00 UTC to the 1st of next month. */
     public Window currentMonth() {
-        LocalDate start = LocalDate.now(UTC).withDayOfMonth(1);
+        LocalDate start = todayUtc().withDayOfMonth(1);
         return new Window(start.atStartOfDay().atOffset(UTC),
                 start.plusMonths(1).atStartOfDay().atOffset(UTC));
     }
 
     /** The month immediately before {@link #currentMonth()}. */
     public Window previousMonth() {
-        LocalDate start = LocalDate.now(UTC).withDayOfMonth(1).minusMonths(1);
+        LocalDate start = todayUtc().withDayOfMonth(1).minusMonths(1);
         return new Window(start.atStartOfDay().atOffset(UTC),
                 start.plusMonths(1).atStartOfDay().atOffset(UTC));
     }
 
     /** Calendar year to date, from January 1st. */
     public Window yearToDate() {
-        LocalDate start = LocalDate.now(UTC).withDayOfYear(1);
+        LocalDate today = todayUtc();
+        LocalDate start = today.withDayOfYear(1);
         return new Window(start.atStartOfDay().atOffset(UTC),
-                LocalDate.now(UTC).plus(1, ChronoUnit.DAYS).atStartOfDay().atOffset(UTC));
+                today.plus(1, ChronoUnit.DAYS).atStartOfDay().atOffset(UTC));
+    }
+
+    private LocalDate todayUtc() {
+        return LocalDate.ofInstant(clock.instant(), UTC);
     }
 
     public record Window(OffsetDateTime from, OffsetDateTime to) {

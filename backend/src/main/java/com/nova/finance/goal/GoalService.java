@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -43,16 +44,19 @@ public class GoalService {
     private final GoalContributionRepository contributionRepository;
     private final UserRepository userRepository;
     private final GoalMapper goalMapper;
+    private final Clock clock;
 
     public GoalService(
             GoalRepository goalRepository,
             GoalContributionRepository contributionRepository,
             UserRepository userRepository,
-            GoalMapper goalMapper) {
+            GoalMapper goalMapper,
+            Clock clock) {
         this.goalRepository = goalRepository;
         this.contributionRepository = contributionRepository;
         this.userRepository = userRepository;
         this.goalMapper = goalMapper;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +65,7 @@ public class GoalService {
                 ? goalRepository.findByUserIdOrderByCreatedAtDesc(userId)
                 : goalRepository.findByUserIdAndActiveOrderByCreatedAtDesc(userId, active);
         Map<UUID, ContributionStats> stats = loadStats(goals);
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
         return goals.stream()
                 .map(goal -> goalMapper.toResponse(
                         goal,
@@ -73,7 +77,7 @@ public class GoalService {
     public GoalDetailResponse getGoal(UUID userId, UUID id) {
         Goal goal = loadOwned(id, userId);
         ContributionStats stats = loadStats(List.of(goal)).getOrDefault(goal.getId(), ContributionStats.EMPTY);
-        GoalProgress progress = buildProgress(goal, stats, LocalDate.now());
+        GoalProgress progress = buildProgress(goal, stats, LocalDate.now(clock));
         List<GoalContribution> contributions =
                 contributionRepository.findByGoalIdAndUserIdOrderByContributedAtDesc(id, userId);
         return new GoalDetailResponse(
@@ -92,7 +96,7 @@ public class GoalService {
         goal.setDescription(blankToNull(request.description()));
         goal.setCurrentAmount(request.currentAmount() != null ? request.currentAmount() : BigDecimal.ZERO);
         goal.setPaused(false);
-        return goalMapper.toResponse(goalRepository.save(goal), buildProgress(goal, ContributionStats.EMPTY, LocalDate.now()));
+        return goalMapper.toResponse(goalRepository.save(goal), buildProgress(goal, ContributionStats.EMPTY, LocalDate.now(clock)));
     }
 
     @Transactional
@@ -129,7 +133,7 @@ public class GoalService {
             goal.setActive(request.active());
         }
 
-        GoalProgress progress = buildProgress(goal, ContributionStats.EMPTY, LocalDate.now());
+        GoalProgress progress = buildProgress(goal, ContributionStats.EMPTY, LocalDate.now(clock));
         return goalMapper.toResponse(goalRepository.save(goal), progress);
     }
 
@@ -154,7 +158,7 @@ public class GoalService {
         contribution.setUser(user);
         contribution.setAmount(request.amount());
         contribution.setNote(blankToNull(request.note()));
-        contribution.setContributedAt(request.contributedAt() != null ? request.contributedAt() : LocalDate.now());
+        contribution.setContributedAt(request.contributedAt() != null ? request.contributedAt() : LocalDate.now(clock));
         contributionRepository.save(contribution);
 
         // Maintain the running total within the same transaction; never exceed the target.
@@ -168,7 +172,7 @@ public class GoalService {
 
         ContributionStats stats = ContributionStats.from(
                 request.amount(), 1, contribution.getContributedAt(), contribution.getContributedAt());
-        GoalProgress progress = buildProgress(saved, stats, LocalDate.now());
+        GoalProgress progress = buildProgress(saved, stats, LocalDate.now(clock));
         List<GoalContribution> contributions =
                 contributionRepository.findByGoalIdAndUserIdOrderByContributedAtDesc(goalId, userId);
         return new GoalDetailResponse(
@@ -185,7 +189,7 @@ public class GoalService {
         }
 
         Map<UUID, ContributionStats> stats = loadStats(goals);
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock);
 
         List<GoalWithProgress> details = new ArrayList<>();
         int totalGoals = goals.size();

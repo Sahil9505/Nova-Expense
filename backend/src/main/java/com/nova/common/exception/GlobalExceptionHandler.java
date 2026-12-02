@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
@@ -96,6 +97,21 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<ApiError>> handleAiCopilot(AiCopilotException ex) {
         ApiError body = ApiError.of(ex.getErrorCode(), ex.getMessage());
         return build(ex.getErrorCode().getStatus(), ApiResponse.error(ex.getMessage(), body));
+    }
+
+    /**
+     * A concurrent writer changed the same row (notably an account balance) after
+     * this request read it. The whole database transaction has rolled back, so no
+     * partial balance change is persisted. We return a stable conflict code and do
+     * <b>not</b> retry automatically — a blind retry could double-apply a
+     * transaction. The client may retry the request deliberately.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<ApiError>> handleOptimisticLock(OptimisticLockingFailureException ex) {
+        ApiError body = ApiError.of(ErrorCode.CONCURRENCY_CONFLICT,
+                ErrorCode.CONCURRENCY_CONFLICT.getDefaultMessage());
+        return build(ErrorCode.CONCURRENCY_CONFLICT.getStatus(),
+                ApiResponse.error(ErrorCode.CONCURRENCY_CONFLICT.getDefaultMessage(), body));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
