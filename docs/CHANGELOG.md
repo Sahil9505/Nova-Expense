@@ -7,9 +7,9 @@ keeping a clear record of Added, Improved, and Fixed work per release.
 
 Hardens the existing financial core before automation arrives. Account balances now
 carry optimistic-locking protection, financial services use an injectable clock, and
-Nova has one explicit timezone and financial-date policy. No API shape, workflow, or
-stored user timezone value changes; this is an additive correctness foundation for
-later Phase 8 sub-phases.
+Nova has one explicit timezone and financial-date policy. No API shape or user-facing
+workflow changes; stored user timezone values remain untouched. This is an additive
+correctness foundation for later Phase 8 sub-phases.
 
 ### Added
 - **Account concurrency protection.** `Account` now has a JPA `@Version` column
