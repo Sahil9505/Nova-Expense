@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pencil, Plus, Wallet } from 'lucide-react';
+import { Eye, EyeOff, Pencil, Plus, Wallet } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -22,6 +22,7 @@ export function Accounts() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [confirming, setConfirming] = useState<Account | null>(null);
+  const [balancesVisible, setBalancesVisible] = useState(true);
 
   const openCreate = () => {
     setEditing(null);
@@ -61,10 +62,24 @@ export function Accounts() {
           <h2 className="text-2xl font-bold tracking-tight">Accounts</h2>
           <p className="text-sm text-muted-foreground">Your cash, cards, and wallets in one place.</p>
         </div>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Add account
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            aria-pressed={!balancesVisible}
+            onClick={() => setBalancesVisible((visible) => !visible)}
+          >
+            {balancesVisible ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            )}
+            {balancesVisible ? 'Hide balances' : 'Show balances'}
+          </Button>
+          <Button onClick={openCreate}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add account
+          </Button>
+        </div>
       </div>
 
       {query.isLoading ? (
@@ -124,7 +139,7 @@ export function Accounts() {
 
                 <div>
                   <p className="text-2xl font-bold tabular-nums">
-                    {formatCurrency(account.balance, account.currency)}
+                    {balancesVisible ? formatCurrency(account.balance, account.currency) : '••••••'}
                   </p>
                   <p className="text-xs text-muted-foreground">{account.currency}</p>
                 </div>
