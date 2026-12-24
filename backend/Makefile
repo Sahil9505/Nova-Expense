@@ -11,7 +11,7 @@
 #   3. macOS java_home: /usr/libexec/java_home -v 21  (only if it is really 21.x)
 #
 # Usage:
-#   make run      # start the app (equivalent to: mvn spring-boot:run)
+#   make run      # start Docker PostgreSQL and run the app
 #   make test     # run the test suite
 #   make compile  # compile only
 #   make verify   # full verify (compile + test + checks)
@@ -19,6 +19,8 @@
 #   make java     # print the resolved Java 21 home (for debugging)
 
 MVN ?= mvn
+ENV_FILE ?= ../.env
+COMPOSE_INFRA ?= docker compose -f ../docker-compose.infra.yml
 
 # Resolve a Java 21 home without touching global config.
 JAVA21_HOME := $(shell \
@@ -42,8 +44,11 @@ endef
 
 .PHONY: run test compile verify clean java
 
-run:
+run: infra-up
 	$(REQUIRE_JAVA21)
+	@set -a; if [ -f "$(ENV_FILE)" ]; then . "$(ENV_FILE)"; fi; set +a; \
+	DATABASE_URL="$${DATABASE_URL:-jdbc:postgresql://localhost:$${NOVA_DOCKER_DB_PORT:-5433}/nova}"; \
+	export DATABASE_URL; \
 	JAVA_HOME="$(JAVA21_HOME)" $(MVN) spring-boot:run
 
 test:
@@ -67,15 +72,13 @@ java:
 	@echo "Java 21 home: $(JAVA21_HOME)"
 	@"$(JAVA21_HOME)/bin/java" -version
 
-# ---- Docker infrastructure (optional) ----
+# ---- Docker infrastructure ----
 # Runs the infrastructure-only compose file at the repo root. These targets do
 # not affect the Java build or any existing target above. See docs/DOCKER.md.
-COMPOSE_INFRA ?= docker compose -f ../docker-compose.infra.yml
-
 .PHONY: infra-up infra-down infra-status infra-logs db-shell db-backup
 
 infra-up:
-	$(COMPOSE_INFRA) up -d
+	$(COMPOSE_INFRA) up -d --wait
 
 infra-down:
 	$(COMPOSE_INFRA) down

@@ -1017,3 +1017,21 @@ rationale.
   "don't assume a service is required" rule; the compose file is easy to extend
   when a real requirement appears. (2) Pinning an explicit version and using the
   slim Alpine variant keeps pulls small and behavior reproducible.
+
+## D-INFRA-4 — Docker PostgreSQL becomes the primary local database
+
+- **Date:** 2026-12-24
+- **Decision:** `application-local.yml` now defaults to
+  `jdbc:postgresql://localhost:5433/nova` (the Docker container), and
+  `cd backend && make run` starts that container with `--wait`, loads the root
+  `.env`, and then runs the backend with Java 21. This supersedes D-INFRA-2's
+  native-default setting while keeping port 5433 and preserving any native data.
+- **Reason:** Local startup should be one reproducible command without requiring
+  a separately installed and running PostgreSQL instance.
+- **Alternatives considered:**
+  1. Keep Docker opt-in and require manual `DATABASE_URL` exports.
+  2. Publish Docker on 5432 and remove the native fallback.
+- **Why alternatives were rejected:** (1) A manual override is easy to forget
+  and leaves `make run` failing on machines with no native PostgreSQL. (2)
+  Keeping Docker on 5433 avoids colliding with existing native databases; a
+  native or hosted database still works by overriding `DATABASE_URL`.
