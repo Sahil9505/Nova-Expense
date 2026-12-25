@@ -1,6 +1,6 @@
 # Docker Development Guide
 
-Nova can run its **infrastructure dependency (PostgreSQL)** in Docker while the
+Nova runs its **primary local database (PostgreSQL)** in Docker while the
 Spring Boot backend and React frontend continue to run **locally** on the host.
 This keeps the day-to-day workflow fast (hot reload, IDE debugging) while making
 the database reproducible.
@@ -42,16 +42,17 @@ cache service can be added later without touching the backend.
 
 ---
 
-## 3. Native PostgreSQL vs Docker PostgreSQL
+## 3. Docker PostgreSQL vs native PostgreSQL
 
-Nova supports **both**. Choose one:
+Docker PostgreSQL is the **primary local database**:
 
-- **Native PostgreSQL** (default). If you already have PostgreSQL running on
-  `localhost:5432`, keep using it — nothing changes. `application-local.yml`
-  already defaults to `jdbc:postgresql://localhost:5432/nova`.
-- **Docker PostgreSQL** (optional, reproducible). Run the container on port
-  `5433` and point `DATABASE_URL` at it. This does **not** touch or migrate any
-  existing native database.
+- **Docker PostgreSQL** (default). The container runs on port `5433`, and
+  `application-local.yml` defaults to `jdbc:postgresql://localhost:5433/nova`.
+  `make run` starts the container automatically. This does **not** touch or
+  migrate any existing native database.
+- **Native PostgreSQL** (optional alternative). If you already have PostgreSQL
+  running on `localhost:5432`, export
+  `DATABASE_URL=jdbc:postgresql://localhost:5432/nova` before running Maven.
 
 > **Data safety:** the Docker setup never deletes, copies, or migrates an
 > existing native database. Moving existing data is a deliberate, manual step you
@@ -89,12 +90,14 @@ source .env
 set +a
 ```
 
-Then override the JDBC URL to point at the Docker container (no `sslmode` for a
-local container):
+The default `.env.example` already points `DATABASE_URL` at the Docker
+container (no `sslmode` for a local container):
 
-```bash
-export DATABASE_URL='jdbc:postgresql://localhost:5433/nova'
+```dotenv
+DATABASE_URL=jdbc:postgresql://localhost:5433/nova
 ```
+
+If you change `NOVA_DOCKER_DB_PORT`, update `DATABASE_URL` to the same port.
 
 Never commit `.env`, and never paste real credentials into documentation or logs.
 
@@ -106,8 +109,8 @@ All commands use the infra compose file explicitly so they cannot accidentally
 start the deployment stack:
 
 ```bash
-# Start PostgreSQL in the background
-docker compose -f docker-compose.infra.yml up -d
+# Start PostgreSQL in the background and wait for health
+docker compose -f docker-compose.infra.yml up -d --wait
 
 # Check status and health
 docker compose -f docker-compose.infra.yml ps
@@ -130,11 +133,21 @@ passes (a few seconds after start).
 
 ---
 
-## 6. Point the backend at the Docker database
+## 6. Run the backend against the Docker database
+
+The simplest path starts the database, loads the root `.env`, pins Java 21, and
+runs the backend:
+
+```bash
+cd backend
+make run
+```
+
+Or do it manually:
 
 ```bash
 set -a; source .env; set +a
-export DATABASE_URL='jdbc:postgresql://localhost:5433/nova'
+docker compose -f docker-compose.infra.yml up -d --wait
 cd backend
 mvn spring-boot:run
 ```
@@ -153,8 +166,9 @@ docker compose -f docker-compose.infra.yml exec postgres \
   psql -U "$DB_USERNAME" -d nova -c '\dt'
 ```
 
-To go back to the native database, simply unset `DATABASE_URL` (the `local`
-profile falls back to `localhost:5432`).
+To switch to a native or hosted database, override `DATABASE_URL` to its JDBC
+URL before starting the backend (the `local` profile otherwise defaults to the
+Docker database on `localhost:5433`).
 
 ---
 
@@ -251,7 +265,7 @@ your native database is still intact — just switch back.
 | --- | --- |
 | `port is already allocated` on 5433 | Another service uses 5433. Set `NOVA_DOCKER_DB_PORT` to a free port in `.env`. |
 | `DB_PASSWORD must be set` | `.env` is missing or `DB_PASSWORD` is empty. Copy `.env.example` and set it. |
-| Backend still hits 5432 | `DATABASE_URL` is not exported. Run `export DATABASE_URL='jdbc:postgresql://localhost:5433/nova'`. |
+| Backend connects to the wrong database | Ensure `.env` has `DATABASE_URL=jdbc:postgresql://localhost:5433/nova`, then run `cd backend && make run` (it loads `../.env`). |
 | `SSL` connection error | Remove `?sslmode=require` for the local container URL. |
 | Container unhealthy | Inspect logs: `docker compose -f docker-compose.infra.yml logs postgres`. |
 | `docker info` fails | Docker Desktop is not running. Start it and wait for the daemon. |

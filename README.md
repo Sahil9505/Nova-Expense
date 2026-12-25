@@ -45,19 +45,22 @@ The repository has grown through seven phases on a clean, production-grade monor
 **Infrastructure**
 - GitHub Actions CI
 - Environment-variable configuration
-- Optional Docker assets (not required for local development)
+- Docker PostgreSQL for local development (optional full-stack deployment compose file)
 
 ---
 
 ## Prerequisites
 
-You do **not** need Docker to run Nova locally. The only external dependency is a PostgreSQL database, which can be a free hosted instance (Neon, Supabase, or similar).
+Docker is the **primary local database** workflow: a PostgreSQL 18 container on
+`localhost:5433`, started automatically by `make run`. A native or hosted
+PostgreSQL database still works — override `DATABASE_URL` to use one.
 
 - **Java 21** (local JDK). Nova targets Java 21 specifically — build and run the
   backend, including tests, with a JDK 21 toolchain. Newer JDKs (25/26) are not
   supported and can cause confusing test failures (for example with Mockito).
 - **Node.js 20+** (local)
-- **A PostgreSQL database** — a remote instance (Neon / Supabase free tier) is recommended. A local PostgreSQL works too.
+- **Docker Desktop** for the primary local PostgreSQL database (optional if you
+  point `DATABASE_URL` at a native or hosted PostgreSQL instance)
 
 ---
 
@@ -93,13 +96,17 @@ nova/
 
 ### 1. Configure the database
 
-Copy the example environment file and set your PostgreSQL connection:
+Copy the example environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Set `DATABASE_URL` to your PostgreSQL JDBC URL. For hosted providers this typically looks like:
+The defaults already match the Docker PostgreSQL container (`localhost:5433`,
+user `nova`, database `nova`), so no edits are needed for local development.
+
+To use a native or hosted PostgreSQL database instead, set `DATABASE_URL` in
+`.env` (and `DB_USERNAME` / `DB_PASSWORD` if different), for example:
 
 ```
 DATABASE_URL=jdbc:postgresql://<host>/<db>?sslmode=require
@@ -107,27 +114,37 @@ DB_USERNAME=your_user
 DB_PASSWORD=your_password
 ```
 
-> **Note:** Spring Boot reads **OS environment variables**, not the `.env` file
-> directly. Export the variables before starting the backend, e.g.
-> `source .env`, or set them in your shell/IDE. Sensible defaults in
-> `application-local.yml` already point at a local PostgreSQL, so a local database
-> needs no configuration. No Docker container is required — point `DATABASE_URL`
-> at any reachable PostgreSQL instance.
+> **Note:** Spring Boot cannot read a `.env` file by itself. `make run` in
+> `backend/` loads the root `.env` automatically. When running with plain Maven
+> or from an IDE, export the variables in your shell or IDE run configuration.
 
 ### 2. Run the backend
 
 From the `backend/` directory:
 
 ```bash
-# Using Maven
-mvn spring-boot:run
+# Starts Docker PostgreSQL automatically, loads ../.env, then runs the API
+make run
+```
 
-# Or build and run the jar
+`make run` pins Java 21, waits for the PostgreSQL container to become healthy,
+and starts the backend on port `8080`. Flyway applies schema migrations on
+startup. The active Spring profile is `local` by default (override with
+`SPRING_PROFILES_ACTIVE`).
+
+Alternative without Docker (for an already-running native or hosted database):
+
+```bash
+# Export DATABASE_URL / DB_USERNAME / DB_PASSWORD first, then:
+mvn spring-boot:run
+```
+
+Or build and run the jar:
+
+```bash
 mvn clean package -DskipTests
 java -jar target/nova-backend.jar
 ```
-
-The backend starts on port `8080`. On startup, Flyway applies the schema migrations automatically. The active Spring profile is `local` by default (override with `SPRING_PROFILES_ACTIVE`).
 
 ### 3. Run the frontend
 
@@ -139,6 +156,21 @@ npm run dev
 ```
 
 The app is served at `http://localhost:5173` and proxies API calls to the backend origin (configurable via `VITE_API_BASE_URL`).
+
+### Demo accounts
+
+When the backend starts with the `local` profile, it seeds three demo users with
+a full rolling 12 months of finance data (accounts, transactions, budgets, goals,
+and goal contributions):
+
+| Email | Password | Persona |
+| --- | --- | --- |
+| `demo@nova.test` | `NovaDemo@2026` | Demo User |
+| `maya@nova.test` | `NovaDemo@2026` | Maya Patel |
+| `arjun@nova.test` | `NovaDemo@2026` | Arjun Mehta |
+
+Seeding is idempotent — existing complete demo data is left untouched. Disable it
+with `NOVA_DEMO_DATA_ENABLED=false`.
 
 ---
 
@@ -431,26 +463,28 @@ cd frontend && npm run build
 
 ---
 
-## Docker (Optional)
+## Docker (Primary Local Database)
 
-Docker is **not required** for local development, but it can run **PostgreSQL
-only** for a reproducible database while the backend and frontend stay on the host.
-
-- `docker-compose.infra.yml` — local-dev infrastructure: PostgreSQL 18 on host
-  port **5433**, named volume `nova_pgdata`, healthcheck (recommended for development)
-- `docker-compose.yml` — deployment-oriented reference that builds full backend
-  and frontend images (not used for local development)
-- `docker/backend.Dockerfile`, `docker/frontend.Dockerfile` — optional images
+Docker is the **primary local database** workflow. PostgreSQL runs in Docker
+while the Spring Boot backend and React frontend stay on the host for fast hot
+reload and IDE debugging. `make run` starts the database automatically, so this
+is optional manually:
 
 ```bash
-docker compose -f docker-compose.infra.yml up -d
-# then export DATABASE_URL=jdbc:postgresql://localhost:5433/nova
+docker compose -f docker-compose.infra.yml up -d --wait
+cd backend && make run
 ```
 
+- `docker-compose.infra.yml` — primary local-dev infrastructure: PostgreSQL 18 on host
+  port **5433**, named volume `nova_pgdata`, healthcheck
+- `docker-compose.yml` — deployment-oriented reference that builds full backend
+  and frontend images (not used for local development)
+- `docker/backend.Dockerfile`, `docker/frontend.Dockerfile` — optional full-stack images
+
 Port 5433 keeps the container clear of a native PostgreSQL on 5432, and no
-existing data is touched. See **[docs/DOCKER.md](docs/DOCKER.md)** for setup,
-persistence, backup/restore, and troubleshooting. The quick start above does not
-use Docker.
+existing data is touched. Native or hosted PostgreSQL is still supported by
+overriding `DATABASE_URL`. See **[docs/DOCKER.md](docs/DOCKER.md)** for setup,
+persistence, backup/restore, and troubleshooting.
 
 ---
 

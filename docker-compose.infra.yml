@@ -4,15 +4,18 @@
 # the host (see docs/DOCKER.md). This is intentionally separate from the
 # deployment-oriented docker-compose.yml, which builds full application images.
 #
-# PostgreSQL is published on host port 5433 by default so it does NOT collide
-# with a native PostgreSQL already listening on 5432. Override the host port
-# with NOVA_DOCKER_DB_PORT if 5433 is taken.
+# PostgreSQL (primary local database) is published on host port 5433 by default
+# so it does NOT collide with a native PostgreSQL already listening on 5432.
+# Override the host port with NOVA_DOCKER_DB_PORT if 5433 is taken.
 #
 # Usage:
-#   docker compose -f docker-compose.infra.yml up -d
+#   docker compose -f docker-compose.infra.yml up -d --wait
 #   docker compose -f docker-compose.infra.yml ps
 #   docker compose -f docker-compose.infra.yml logs -f
 #   docker compose -f docker-compose.infra.yml down
+#
+# `cd backend && make run` starts this database automatically, loads ../.env,
+# and then runs the Spring Boot backend on the host.
 #
 # Data persists in the named volume `nova_pgdata`. NEVER run `down -v` unless
 # you intentionally want to delete the database.
