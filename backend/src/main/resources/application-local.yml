@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/nova}
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/nova}
     username: ${DB_USERNAME:nova}
     password: ${DB_PASSWORD:nova}
     driver-class-name: org.postgresql.Driver

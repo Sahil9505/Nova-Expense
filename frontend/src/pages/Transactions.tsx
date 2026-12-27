@@ -8,6 +8,7 @@ import {
   Plus,
   Receipt,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,11 +18,13 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/loading-state';
 import { TextField } from '@/components/auth/TextField';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { CsvImportDialog } from '@/components/finance/CsvImportDialog';
+import { RecurringSection } from '@/components/finance/RecurringSection';
 import { useToast } from '@/components/ui/toast';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useCategories } from '@/hooks/useCategories';
-import { useDeleteTransaction, useTransactions } from '@/hooks/useTransactions';
-import { formatCurrency } from '@/lib/utils';
+import { useCreateTransaction, useDeleteTransaction, useTransactions } from '@/hooks/useTransactions';
+import { formatCurrency, localDateEndToIso, localDateStartToIso } from '@/lib/utils';
 import { colorOf, formatTransactionDate, TRANSACTION_TYPE_OPTIONS } from '@/lib/finance';
 import { ApiError } from '@/lib/api';
 import type { Transaction, TransactionQuery, TransactionType } from '@/types';
@@ -31,7 +34,9 @@ export function Transactions() {
   const navigate = useNavigate();
   const accounts = useAccounts();
   const categories = useCategories();
+  const createTransaction = useCreateTransaction();
   const deleteTransaction = useDeleteTransaction();
+  const [importOpen, setImportOpen] = useState(false);
 
   const [type, setType] = useState<TransactionType | ''>('');
   const [accountId, setAccountId] = useState('');
@@ -52,8 +57,8 @@ export function Transactions() {
       type: type || undefined,
       accountId: accountId || undefined,
       categoryId: categoryId || undefined,
-      from: from ? `${from}T00:00:00.000Z` : undefined,
-      to: to ? `${to}T23:59:59.999Z` : undefined,
+      from: from ? localDateStartToIso(from) : undefined,
+      to: to ? localDateEndToIso(to) : undefined,
       search: debouncedSearch.trim() || undefined,
     }),
     [type, accountId, categoryId, from, to, debouncedSearch],
@@ -83,9 +88,36 @@ export function Transactions() {
 
   const confirmDelete = async () => {
     if (!confirming) return;
+    const deleted = confirming;
     try {
-      await deleteTransaction.mutateAsync(confirming.id);
-      toast({ title: 'Transaction deleted', tone: 'success' });
+      await deleteTransaction.mutateAsync(deleted.id);
+      toast({
+        title: 'Transaction deleted',
+        tone: 'default',
+        durationMs: 5000,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            try {
+              await createTransaction.mutateAsync({
+                type: deleted.type,
+                amount: deleted.amount,
+                accountId: deleted.account?.id ?? '',
+                destinationAccountId: deleted.destinationAccount?.id,
+                categoryId: deleted.category?.id,
+                merchant: deleted.merchant ?? undefined,
+                note: deleted.note ?? undefined,
+                currency: deleted.currency,
+                tags: deleted.tags ?? undefined,
+                occurredAt: deleted.occurredAt,
+              });
+              toast({ title: 'Transaction restored', tone: 'success' });
+            } catch {
+              toast({ title: 'Could not restore transaction', tone: 'danger' });
+            }
+          },
+        },
+      });
     } catch (error) {
       toast({
         title: 'Could not delete transaction',
@@ -132,11 +164,19 @@ export function Transactions() {
             Every income, expense, and transfer across your accounts.
           </p>
         </div>
-        <Button onClick={() => navigate('/transactions/new')}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          New transaction
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setImportOpen(true)}>
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            Import CSV
+          </Button>
+          <Button onClick={() => navigate('/transactions/new')}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New transaction
+          </Button>
+        </div>
       </div>
+
+      <RecurringSection />
 
       <Card>
         <CardContent className="flex flex-col gap-3 pt-5">
@@ -292,6 +332,12 @@ export function Transactions() {
           })}
         </ul>
       )}
+
+      <CsvImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        existingTransactions={transactions.data ?? []}
+      />
 
       <ConfirmDialog
         open={Boolean(confirming)}

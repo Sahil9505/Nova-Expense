@@ -1,4 +1,4 @@
-import { ArrowUpRight, Sparkles } from 'lucide-react';
+import { ArrowUpRight, MessageSquare } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { useCopilotStore } from '@/store/copilotStore';
 
@@ -19,12 +19,12 @@ export function CopilotDashboardWidget() {
   return (
     <Card className="flex flex-col gap-3 p-5">
       <div className="flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary-text">
+          <MessageSquare className="h-4 w-4" aria-hidden="true" />
         </div>
         <div>
-          <p className="text-sm font-semibold leading-tight">Ask Nova AI</p>
-          <p className="text-xs text-muted-foreground">Your financial copilot</p>
+          <p className="text-sm font-semibold leading-tight">Ask Nova</p>
+          <p className="text-xs text-muted-foreground">Your financial assistant</p>
         </div>
       </div>
 
@@ -49,9 +49,9 @@ export function CopilotDashboardWidget() {
       <button
         type="button"
         onClick={() => open()}
-        className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground shadow-glow-primary transition-all hover:-translate-y-px hover:bg-primary/90"
+        className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
       >
-        <Sparkles className="h-4 w-4" /> Open copilot
+        <MessageSquare className="h-4 w-4" /> Ask Nova
       </button>
     </Card>
   );

@@ -7,6 +7,8 @@ import com.nova.finance.account.AccountRepository;
 import com.nova.finance.category.Category;
 import com.nova.finance.category.CategoryRepository;
 import com.nova.finance.transaction.web.dto.CreateTransactionRequest;
+import com.nova.finance.transaction.web.dto.ImportTransactionsRequest;
+import com.nova.finance.transaction.web.dto.ImportTransactionsResponse;
 import com.nova.finance.transaction.web.dto.TransactionResponse;
 import com.nova.finance.transaction.web.dto.UpdateTransactionRequest;
 import com.nova.user.User;
@@ -158,6 +160,30 @@ public class TransactionService {
 
         applyBalanceEffect(transaction, 1);
         return transactionMapper.toResponse(transactionRepository.save(transaction));
+    }
+
+    @Transactional
+    public ImportTransactionsResponse importBatch(UUID userId, ImportTransactionsRequest request) {
+        List<TransactionResponse> created = new ArrayList<>();
+        for (ImportTransactionsRequest.ImportRow row : request.items()) {
+            if (row.type() == Transaction.Type.TRANSFER) {
+                throw new BadRequestException("CSV import supports INCOME or EXPENSE rows only.");
+            }
+            CreateTransactionRequest txReq = new CreateTransactionRequest(
+                    row.amount(),
+                    row.type(),
+                    request.accountId(),
+                    null,
+                    row.categoryId(),
+                    row.merchant(),
+                    row.note(),
+                    null,
+                    null,
+                    row.occurredAt()
+            );
+            created.add(create(userId, txReq));
+        }
+        return new ImportTransactionsResponse(created.size(), created);
     }
 
     @Transactional

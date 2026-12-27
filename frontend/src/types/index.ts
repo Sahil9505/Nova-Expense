@@ -156,12 +156,73 @@ export interface DashboardSummary {
   monthlyIncome: number;
   monthlyExpenses: number;
   netCashFlow: number;
+  previousTotalBalance: number | null;
+  previousMonthlyIncome: number | null;
+  previousMonthlyExpenses: number | null;
   currency: string;
   accountsCount: number;
   activeAccountsCount: number;
   recentTransactions: Transaction[];
   categoryBreakdown: CategoryBreakdownItem[];
   monthlyTrend: MonthlyPoint[];
+}
+
+export interface SafeToSpend {
+  spendableBalance: number;
+  upcomingBills: number;
+  plannedGoalContributions: number;
+  safeToSpendTotal: number;
+  dailySafeToSpend: number;
+  daysRemainingInMonth: number;
+  currency: string;
+}
+
+export type RecurringFrequency = 'WEEKLY' | 'MONTHLY' | 'YEARLY';
+
+export interface RecurringTransaction {
+  id: string;
+  accountId: string;
+  accountName: string;
+  categoryId: string;
+  categoryName: string;
+  categoryColor: string;
+  type: TransactionType;
+  amount: number;
+  currency: string;
+  merchant: string | null;
+  note: string | null;
+  frequency: RecurringFrequency;
+  nextDueDate: string;
+  active: boolean;
+}
+
+export interface CreateRecurringPayload {
+  accountId: string;
+  categoryId: string;
+  type: 'INCOME' | 'EXPENSE';
+  amount: number;
+  currency?: string;
+  merchant?: string;
+  note?: string;
+  frequency: RecurringFrequency;
+  nextDueDate: string;
+}
+
+export interface ImportTransactionsPayload {
+  accountId: string;
+  items: Array<{
+    type: 'INCOME' | 'EXPENSE';
+    amount: number;
+    categoryId: string;
+    merchant?: string;
+    note?: string;
+    occurredAt?: string;
+  }>;
+}
+
+export interface ImportTransactionsResponse {
+  importedCount: number;
+  transactions: Transaction[];
 }
 
 export interface CreateAccountPayload {

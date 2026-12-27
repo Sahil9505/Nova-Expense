@@ -33,8 +33,8 @@ export function CashFlowWidget({
 }: CashFlowWidgetProps) {
   const { theme } = useTheme();
   const query = useAnalyticsCashFlow(filter);
-  const axisColor = theme === 'dark' ? '#94A3B8' : '#475569';
-  const gridColor = theme === 'dark' ? '#334155' : '#E2E8F0';
+  const axisColor = theme === 'dark' ? '#9B9B9B' : '#666666';
+  const gridColor = theme === 'dark' ? '#222222' : '#E8E8E8';
 
   return (
     <ChartCard
@@ -43,8 +43,8 @@ export function CashFlowWidget({
       action={
         <ChartLegend
           items={[
-            { label: 'Income', color: '#10B981' },
-            { label: 'Expenses', color: '#3B82F6' },
+            { label: 'Income', color: '#00B386' },
+            { label: 'Expenses', color: '#EB5B3C' },
           ]}
         />
       }
@@ -60,12 +60,12 @@ export function CashFlowWidget({
           <AreaChart data={query.data.points} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
             <defs>
               <linearGradient id="cfIncomeFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#10B981" stopOpacity={0} />
+                <stop offset="0%" stopColor="#00B386" stopOpacity={0.28} />
+                <stop offset="100%" stopColor="#00B386" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="cfExpenseFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#3B82F6" stopOpacity={0} />
+                <stop offset="0%" stopColor="#EB5B3C" stopOpacity={0.28} />
+                <stop offset="100%" stopColor="#EB5B3C" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke={gridColor} strokeOpacity={0.6} vertical={false} />
@@ -88,18 +88,18 @@ export function CashFlowWidget({
               type="monotone"
               dataKey="income"
               name="Income"
-              stroke="#10B981"
+              stroke="#00B386"
               strokeWidth={2}
-              activeDot={{ r: 4, strokeWidth: 1.5, stroke: '#fff', fill: '#10B981' }}
+              activeDot={{ r: 4, strokeWidth: 1.5, stroke: '#fff', fill: '#00B386' }}
               fill="url(#cfIncomeFill)"
             />
             <Area
               type="monotone"
               dataKey="expenses"
               name="Expenses"
-              stroke="#3B82F6"
+              stroke="#EB5B3C"
               strokeWidth={2}
-              activeDot={{ r: 4, strokeWidth: 1.5, stroke: '#fff', fill: '#3B82F6' }}
+              activeDot={{ r: 4, strokeWidth: 1.5, stroke: '#fff', fill: '#EB5B3C' }}
               fill="url(#cfExpenseFill)"
             />
           </AreaChart>

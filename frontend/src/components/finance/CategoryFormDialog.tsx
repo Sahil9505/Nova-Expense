@@ -32,7 +32,7 @@ export function CategoryFormDialog({ open, onClose, category, defaultType }: Cat
     defaultValues: {
       name: '',
       type: defaultType ?? 'EXPENSE',
-      color: '#3B82F6',
+      color: '#00B386',
       icon: '',
     },
   });
@@ -44,7 +44,7 @@ export function CategoryFormDialog({ open, onClose, category, defaultType }: Cat
     form.reset({
       name: category?.name ?? '',
       type: category?.type ?? defaultType ?? 'EXPENSE',
-      color: category?.color ?? '#3B82F6',
+      color: category?.color ?? '#00B386',
       icon: category?.icon ?? '',
     });
   }, [open, category, defaultType, form]);

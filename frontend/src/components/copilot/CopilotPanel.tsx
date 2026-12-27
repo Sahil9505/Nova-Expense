@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Sparkles, X } from 'lucide-react';
+import { MessageSquare, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { useCopilotStore } from '@/store/copilotStore';
 import { ConversationUI } from './ConversationUI';
@@ -47,11 +47,11 @@ export function CopilotPanel() {
           >
             <header className="flex items-center justify-between gap-2 border-b border-border bg-surface/80 px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-primary ring-1 ring-primary/25">
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary-text">
+                  <MessageSquare className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold leading-tight">Nova AI Copilot</p>
+                  <p className="text-sm font-semibold leading-tight">Ask Nova</p>
                   <p className="text-xs text-muted-foreground">Answers from your own data</p>
                 </div>
               </div>

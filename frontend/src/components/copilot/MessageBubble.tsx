@@ -1,4 +1,4 @@
-import { Check, Copy, Sparkles } from 'lucide-react';
+import { Check, Copy, MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import type { ChatMessage, DataReference } from '@/types';
@@ -30,7 +30,7 @@ export function MessageBubble({ message, dataReference, suggestions, onSuggestio
   if (isUser) {
     return (
       <div className="flex justify-end" aria-label="Your message">
-        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-glow-primary">
+        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground">
           {message.content}
         </div>
       </div>
@@ -39,8 +39,8 @@ export function MessageBubble({ message, dataReference, suggestions, onSuggestio
 
   return (
     <div className="flex gap-3" aria-label="Nova's response">
-      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary ring-1 ring-primary/25">
-        <Sparkles className="h-4 w-4" aria-hidden="true" />
+      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-text">
+        <MessageSquare className="h-4 w-4" aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1">
         <div

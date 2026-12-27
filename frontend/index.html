@@ -1,25 +1,33 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Nova - AI-powered personal finance platform" />
-    <meta name="theme-color" content="#0F172A" />
-    <title>Nova · Personal Finance</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Nova — personal finance tracker" />
+    <meta name="theme-color" content="#000000" />
+    <title>Nova — Personal finance</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script>
-      // Apply the persisted theme before first paint to avoid a flash.
+      // Follow system theme on first visit, then remember the user's choice.
       (function () {
         try {
           var stored = localStorage.getItem('nova-theme');
-          var dark = stored ? stored === 'dark' : true;
+          var dark =
+            stored === 'dark'
+              ? true
+              : stored === 'light'
+                ? false
+                : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#000000' : '#FFFFFF');
         } catch (e) {
           document.documentElement.classList.add('dark');
         }

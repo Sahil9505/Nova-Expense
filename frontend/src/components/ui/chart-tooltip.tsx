@@ -8,15 +8,13 @@ interface ChartTooltipProps extends TooltipProps<ValueType, NameType> {
 }
 
 /**
- * Glass-styled Recharts tooltip. Replaces the flat default tooltip with a
- * premium, readable surface that matches Nova's glass system. Pass as the
- * `content` render-prop of a Recharts `<Tooltip>`.
+ * Clean Recharts tooltip matching Nova's surface and border tokens.
  */
 export function ChartTooltip({ active, payload, label, valueFormatter }: ChartTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="min-w-[9rem] rounded-lg glass-strong px-3 py-2 text-xs shadow-glass-strong">
+    <div className="min-w-[9rem] rounded-lg border border-border bg-surface px-3 py-2 text-xs shadow-md">
       {label != null && (
         <p className="mb-1.5 font-medium text-foreground">{String(label)}</p>
       )}

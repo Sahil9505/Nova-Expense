@@ -10,7 +10,7 @@ import { useAnalyticsOverview, useAnalyticsExport } from '@/hooks/useAnalytics';
 import { useAccounts } from '@/hooks/useAccounts';
 import { useCategories } from '@/hooks/useCategories';
 import { colorOf, formatTransactionDate } from '@/lib/finance';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, localDateEndToIso, localDateStartToIso } from '@/lib/utils';
 import type { AnalyticsFilter, AnalyticsPeriod, StatMetric } from '@/types';
 import { CashFlowWidget } from '@/components/finance/CashFlowWidget';
 import { CategoryBreakdownWidget } from '@/components/finance/CategoryBreakdownWidget';
@@ -31,8 +31,8 @@ export function Analytics() {
       period,
       accountId: accountId || undefined,
       categoryId: categoryId || undefined,
-      from: period === 'custom' && from ? `${from}T00:00:00Z` : undefined,
-      to: period === 'custom' && to ? `${to}T23:59:59Z` : undefined,
+      from: period === 'custom' && from ? localDateStartToIso(from) : undefined,
+      to: period === 'custom' && to ? localDateEndToIso(to) : undefined,
     }),
     [period, accountId, categoryId, from, to],
   );

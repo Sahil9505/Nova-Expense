@@ -23,9 +23,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={cn('relative overflow-hidden rounded-md bg-surface-2', className)}
-    >
-      <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.6s_infinite] bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-    </div>
+      className={cn('animate-pulse rounded-lg bg-surface-2 motion-reduce:animate-none', className)}
+    />
   );
 }

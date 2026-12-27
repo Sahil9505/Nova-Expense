@@ -155,6 +155,11 @@ import type {
   CreateGoalPayload,
   CreateTransactionPayload,
   DashboardSummary,
+  SafeToSpend,
+  RecurringTransaction,
+  CreateRecurringPayload,
+  ImportTransactionsPayload,
+  ImportTransactionsResponse,
   Goal,
   GoalDetail,
   GoalSummary,
@@ -202,10 +207,22 @@ export const transactionsApi = {
   update: (id: string, payload: UpdateTransactionPayload) =>
     api.patch<Transaction>(`/api/transactions/${id}`, payload),
   remove: (id: string) => api.delete<void>(`/api/transactions/${id}`),
+  importBatch: (payload: ImportTransactionsPayload) =>
+    api.post<ImportTransactionsResponse>('/api/transactions/import', payload),
 };
 
 export const dashboardApi = {
   summary: () => api.get<DashboardSummary>('/api/dashboard/summary'),
+  safeToSpend: () => api.get<SafeToSpend>('/api/dashboard/safe-to-spend'),
+};
+
+export const recurringApi = {
+  list: () => api.get<RecurringTransaction[]>('/api/recurring'),
+  upcoming: () => api.get<RecurringTransaction[]>('/api/recurring/upcoming'),
+  create: (payload: CreateRecurringPayload) => api.post<RecurringTransaction>('/api/recurring', payload),
+  confirm: (id: string) => api.post<RecurringTransaction>(`/api/recurring/${id}/confirm`),
+  skip: (id: string) => api.post<RecurringTransaction>(`/api/recurring/${id}/skip`),
+  remove: (id: string) => api.delete<void>(`/api/recurring/${id}`),
 };
 
 export const budgetsApi = {
