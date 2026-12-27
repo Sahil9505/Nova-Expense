@@ -76,7 +76,7 @@ export function Login() {
         <div className="flex justify-end">
           <Link
             to="/forgot-password"
-            className="text-sm font-medium text-primary transition-colors hover:underline"
+            className="text-sm font-medium text-primary-text transition-colors hover:underline"
           >
             Forgot password?
           </Link>

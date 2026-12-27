@@ -21,6 +21,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
 
     List<Transaction> findTop8ByUserIdOrderByOccurredAtDesc(UUID userId);
 
+    boolean existsByUserIdAndOccurredAtLessThan(UUID userId, OffsetDateTime before);
+
     /** Signed sum of a transaction type within an inclusive-start, exclusive-end window. */
     @Query("""
             SELECT COALESCE(SUM(t.amount), 0)

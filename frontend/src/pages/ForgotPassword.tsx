@@ -49,7 +49,7 @@ export function ForgotPassword() {
       </div>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        <Link to="/login" className="font-medium text-primary hover:underline">
+        <Link to="/login" className="font-medium text-primary-text hover:underline">
           Back to sign in
         </Link>
       </p>

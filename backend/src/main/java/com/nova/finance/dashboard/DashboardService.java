@@ -5,6 +5,10 @@ import com.nova.finance.account.Account;
 import com.nova.finance.account.AccountRepository;
 import com.nova.finance.dashboard.DashboardSummaryResponse.CategoryBreakdownItem;
 import com.nova.finance.dashboard.DashboardSummaryResponse.MonthlyPoint;
+import com.nova.finance.goal.Goal;
+import com.nova.finance.goal.GoalRepository;
+import com.nova.finance.recurring.RecurringTransaction;
+import com.nova.finance.recurring.RecurringTransactionRepository;
 import com.nova.finance.transaction.Transaction;
 import com.nova.finance.transaction.TransactionRepository;
 import com.nova.finance.transaction.TransactionMapper;
@@ -16,11 +20,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +46,8 @@ public class DashboardService {
     private final TransactionRepository transactionRepository;
     private final TransactionMapper transactionMapper;
     private final UserRepository userRepository;
+    private final RecurringTransactionRepository recurringRepository;
+    private final GoalRepository goalRepository;
     private final Clock clock;
 
     public DashboardService(
@@ -46,11 +55,15 @@ public class DashboardService {
             TransactionRepository transactionRepository,
             TransactionMapper transactionMapper,
             UserRepository userRepository,
+            RecurringTransactionRepository recurringRepository,
+            GoalRepository goalRepository,
             Clock clock) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.transactionMapper = transactionMapper;
         this.userRepository = userRepository;
+        this.recurringRepository = recurringRepository;
+        this.goalRepository = goalRepository;
         this.clock = clock;
     }
 
@@ -63,10 +76,22 @@ public class DashboardService {
         YearMonth current = YearMonth.now(clock);
         OffsetDateTime monthStart = current.atDay(1).atStartOfDay().atOffset(ZoneOffset.UTC);
         OffsetDateTime monthEnd = current.plusMonths(1).atDay(1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        OffsetDateTime prevMonthStart = current.minusMonths(1).atDay(1).atStartOfDay().atOffset(ZoneOffset.UTC);
 
         BigDecimal monthlyIncome = transactionRepository.sumAmount(userId, Type.INCOME, monthStart, monthEnd);
         BigDecimal monthlyExpenses = transactionRepository.sumAmount(userId, Type.EXPENSE, monthStart, monthEnd);
         BigDecimal netCashFlow = monthlyIncome.subtract(monthlyExpenses);
+
+        boolean hasEarlierData = transactionRepository.existsByUserIdAndOccurredAtLessThan(userId, monthStart);
+        BigDecimal previousMonthlyIncome = hasEarlierData
+                ? transactionRepository.sumAmount(userId, Type.INCOME, prevMonthStart, monthStart)
+                : null;
+        BigDecimal previousMonthlyExpenses = hasEarlierData
+                ? transactionRepository.sumAmount(userId, Type.EXPENSE, prevMonthStart, monthStart)
+                : null;
+        BigDecimal previousTotalBalance = hasEarlierData
+                ? totalBalance.subtract(netCashFlow)
+                : null;
 
         List<CategoryBreakdownItem> categoryBreakdown = transactionRepository
                 .sumByCategory(userId, Type.EXPENSE, monthStart, monthEnd)
@@ -97,6 +122,9 @@ public class DashboardService {
                 monthlyIncome,
                 monthlyExpenses,
                 netCashFlow,
+                previousTotalBalance,
+                previousMonthlyIncome,
+                previousMonthlyExpenses,
                 user.getPreferredCurrency(),
                 accountsCount,
                 activeAccountsCount,
@@ -131,6 +159,61 @@ public class DashboardService {
             points.add(new MonthlyPoint(ym.toString(), ym.format(labelFormat), bucket[0], bucket[1]));
         }
         return points;
+    }
+
+    @Transactional(readOnly = true)
+    public SafeToSpendResponse safeToSpend(UUID userId) {
+        User user = loadUser(userId);
+        LocalDate today = LocalDate.now(clock);
+        YearMonth currentMonth = YearMonth.from(today);
+        LocalDate monthEnd = currentMonth.atEndOfMonth();
+        int daysRemaining = Math.max(1, (int) ChronoUnit.DAYS.between(today, monthEnd) + 1);
+
+        BigDecimal spendableBalance = accountRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .filter(Account::isActive)
+                .filter(a -> a.getType() != Account.Type.CREDIT_CARD)
+                .map(Account::getBalance)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal upcomingBills = recurringRepository
+                .findByUserIdAndActiveTrueAndNextDueDateLessThanEqualOrderByNextDueDateAsc(userId, monthEnd)
+                .stream()
+                .filter(r -> r.getType() == Type.EXPENSE && !r.getNextDueDate().isBefore(today))
+                .map(RecurringTransaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal plannedGoalContributions = goalRepository.findByUserIdAndActiveOrderByCreatedAtDesc(userId, true)
+                .stream()
+                .filter(g -> !g.isPaused())
+                .filter(g -> g.getTargetAmount().compareTo(g.getCurrentAmount()) > 0)
+                .map(g -> monthlyPlannedContribution(g, currentMonth))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal safeTotal = spendableBalance
+                .subtract(upcomingBills)
+                .subtract(plannedGoalContributions)
+                .max(BigDecimal.ZERO);
+        BigDecimal daily = safeTotal.divide(BigDecimal.valueOf(daysRemaining), 2, RoundingMode.HALF_UP);
+
+        return new SafeToSpendResponse(
+                spendableBalance,
+                upcomingBills,
+                plannedGoalContributions,
+                safeTotal,
+                daily,
+                daysRemaining,
+                user.getPreferredCurrency()
+        );
+    }
+
+    private BigDecimal monthlyPlannedContribution(Goal goal, YearMonth currentMonth) {
+        BigDecimal remaining = goal.getTargetAmount().subtract(goal.getCurrentAmount()).max(BigDecimal.ZERO);
+        if (goal.getTargetDate() == null) {
+            return BigDecimal.ZERO;
+        }
+        YearMonth targetMonth = YearMonth.from(goal.getTargetDate());
+        long months = Math.max(1, ChronoUnit.MONTHS.between(currentMonth, targetMonth) + 1);
+        return remaining.divide(BigDecimal.valueOf(months), 2, RoundingMode.HALF_UP);
     }
 
     private User loadUser(UUID userId) {

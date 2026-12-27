@@ -4,6 +4,7 @@ import com.nova.auth.security.NovaUserPrincipal;
 import com.nova.common.api.ApiResponse;
 import com.nova.finance.dashboard.DashboardService;
 import com.nova.finance.dashboard.DashboardSummaryResponse;
+import com.nova.finance.dashboard.SafeToSpendResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,5 +28,11 @@ public class DashboardController {
     public ApiResponse<DashboardSummaryResponse> summary(
             @AuthenticationPrincipal NovaUserPrincipal principal) {
         return ApiResponse.ok(dashboardService.summary(principal.getUserId()));
+    }
+
+    @GetMapping("/safe-to-spend")
+    public ApiResponse<SafeToSpendResponse> safeToSpend(
+            @AuthenticationPrincipal NovaUserPrincipal principal) {
+        return ApiResponse.ok(dashboardService.safeToSpend(principal.getUserId()));
     }
 }

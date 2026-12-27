@@ -1,4 +1,4 @@
-import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft, MessageSquare } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ConversationUI } from '@/components/copilot/ConversationUI';
@@ -17,11 +17,11 @@ export function Copilot() {
     <div className="mx-auto flex h-[calc(100vh-4rem)] max-w-3xl flex-col">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary-text">
+            <MessageSquare className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-lg font-semibold leading-tight">Nova AI Copilot</h1>
+            <h1 className="text-lg font-semibold leading-tight">Ask Nova</h1>
             <p className="text-xs text-muted-foreground">Answers from your own financial data</p>
           </div>
         </div>

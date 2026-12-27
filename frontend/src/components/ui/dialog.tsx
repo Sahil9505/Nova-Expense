@@ -15,7 +15,7 @@ interface DialogProps {
 
 /**
  * Accessible modal dialog with a dimmed overlay. Closes on Escape or overlay
- * click; focus is returned to the page on close. Content scrolls if tall.
+ * click. Content scrolls if tall.
  */
 export function Dialog({ open, onClose, title, description, children, footer, className }: DialogProps) {
   useEffect(() => {
@@ -36,7 +36,7 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -46,13 +46,13 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
         >
           <motion.div
             className={cn(
-              'flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl glass-strong sm:max-w-lg sm:rounded-xl',
+              'flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-xl border border-border bg-surface shadow-xl sm:max-w-lg sm:rounded-xl',
               className,
             )}
-            initial={{ y: 24, opacity: 0, scale: 0.98 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 24, opacity: 0, scale: 0.98 }}
-            transition={{ type: 'tween', duration: 0.18, ease: 'easeOut' }}
+            initial={{ y: 16, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 16, opacity: 0 }}
+            transition={{ type: 'tween', duration: 0.15, ease: 'easeOut' }}
             onClick={(event) => event.stopPropagation()}
             role="dialog"
             aria-modal="true"

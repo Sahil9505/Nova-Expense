@@ -5,6 +5,8 @@ import com.nova.common.api.ApiResponse;
 import com.nova.finance.transaction.TransactionFilter;
 import com.nova.finance.transaction.TransactionService;
 import com.nova.finance.transaction.web.dto.CreateTransactionRequest;
+import com.nova.finance.transaction.web.dto.ImportTransactionsRequest;
+import com.nova.finance.transaction.web.dto.ImportTransactionsResponse;
 import com.nova.finance.transaction.web.dto.TransactionResponse;
 import com.nova.finance.transaction.web.dto.UpdateTransactionRequest;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -54,6 +56,14 @@ public class TransactionController {
             @AuthenticationPrincipal NovaUserPrincipal principal,
             @Valid @RequestBody CreateTransactionRequest request) {
         return ApiResponse.ok("Transaction recorded.", transactionService.create(principal.getUserId(), request));
+    }
+
+    @PostMapping("/import")
+    public ApiResponse<ImportTransactionsResponse> importTransactions(
+            @AuthenticationPrincipal NovaUserPrincipal principal,
+            @Valid @RequestBody ImportTransactionsRequest request) {
+        ImportTransactionsResponse res = transactionService.importBatch(principal.getUserId(), request);
+        return ApiResponse.ok(res.importedCount() + " transactions imported.", res);
     }
 
     @GetMapping("/{id}")

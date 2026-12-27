@@ -1,4 +1,4 @@
-import { CornerDownLeft, Send, Sparkles } from 'lucide-react';
+import { CornerDownLeft, MessageSquare, Send } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -162,8 +162,8 @@ function EmptyState({
   const starter = suggestions.slice(0, 6);
   return (
     <div className="flex h-full flex-col items-center justify-center text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary ring-1 ring-primary/25">
-        <Sparkles className="h-6 w-6" aria-hidden="true" />
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary-text">
+        <MessageSquare className="h-6 w-6" aria-hidden="true" />
       </div>
       <p className="max-w-md text-sm text-muted-foreground">{greeting}</p>
       {starter.length > 0 && (

@@ -33,7 +33,7 @@ export function AccountFormDialog({ open, onClose, account }: AccountFormDialogP
       currency: account?.currency ?? 'USD',
       balance: account ? account.balance : 0,
       institution: account?.institution ?? '',
-      color: account?.color ?? '#60A5FA',
+      color: account?.color ?? '#00B386',
       icon: account?.icon ?? '',
       active: account?.active ?? true,
     },

@@ -4,8 +4,8 @@ import { cn, formatCurrency, formatPercent } from '@/lib/utils';
 import type { StatMetric } from '@/types';
 
 const trendConfig = {
-  up: { Icon: ArrowUpRight, pill: 'bg-success/12 text-success' },
-  down: { Icon: ArrowDownRight, pill: 'bg-danger/12 text-danger' },
+  up: { Icon: ArrowUpRight, pill: 'bg-primary/10 text-primary-text' },
+  down: { Icon: ArrowDownRight, pill: 'bg-danger/10 text-danger' },
   flat: { Icon: Minus, pill: 'bg-surface-2 text-muted-foreground' },
 } as const;
 
@@ -19,7 +19,7 @@ export function StatCard({ metric }: { metric: StatMetric }) {
         : metric.value.toLocaleString();
 
   return (
-    <Card className="glass-lift group p-5">
+    <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-muted-foreground">{metric.label}</p>
         <span
