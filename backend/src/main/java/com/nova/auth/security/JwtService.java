@@ -5,6 +5,8 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -20,11 +22,21 @@ import java.util.Date;
 @Service
 public class JwtService {
 
+    private static final String DEV_FALLBACK_SECRET =
+            "nova-local-development-secret-do-not-use-in-production-0123456789";
+
     private final SecretKey key;
     private final long accessTokenMinutes;
 
-    public JwtService(com.nova.common.config.JwtProperties props) {
-        this.key = Keys.hmacShaKeyFor(props.secret().getBytes(StandardCharsets.UTF_8));
+    public JwtService(com.nova.common.config.JwtProperties props, Environment environment) {
+        String secret = props.secret();
+        if (environment.acceptsProfiles(Profiles.of("prod"))) {
+            if (secret == null || secret.isBlank() || DEV_FALLBACK_SECRET.equals(secret) || secret.length() < 32) {
+                throw new IllegalStateException(
+                        "JWT_SECRET must be set to a strong secret (>= 32 chars) in the prod profile.");
+            }
+        }
+        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.accessTokenMinutes = props.accessTokenMinutes();
     }
 

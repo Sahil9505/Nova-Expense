@@ -3,6 +3,30 @@
 All notable changes to Nova are documented in this file. The format is based on
 keeping a clear record of Added, Improved, and Fixed work per release.
 
+## [0.11.0] — UI Redesign, Everyday Features & Deployment Readiness
+
+### Added
+- **Public Home Page & Auth Layout:** Signed-out visitors see an interactive sample dashboard (`1M`/`6M`/`1Y` toggle, no API calls) and a 3-step scroll walkthrough at `/`, while signed-in users see their dashboard. Login/Register use a centred layout with a link back home.
+- **Everyday Finance Features:**
+  - `Ctrl/Cmd+K` command palette (`CommandPalette`) for page navigation, transaction search, and quick expense entry.
+  - **Safe to spend** (`GET /api/dashboard/safe-to-spend`) calculating daily allowance from spendable accounts minus upcoming bills and planned goal contributions.
+  - **Recurring transactions** (`V9__recurring_transactions.sql`, `/api/recurring/**`) with idempotent `Confirm` and `Skip` actions backed by `recurring_occurrences`.
+  - **CSV import** (`POST /api/transactions/import`, `CsvImportDialog`) with column mapping and duplicate flagging.
+  - **5-second undo delete** toast on transactions and an alert bell for upcoming bills and exceeded budgets.
+- **Deployment & Security Hardening:**
+  - `RateLimitFilter` on `/api/auth/login`, `/api/auth/register`, and `/api/ai/copilot/**`.
+  - `prod` `JWT_SECRET` startup guard in `JwtService`, Swagger disabled in `prod`, `NOVA_CORS_ALLOWED_ORIGINS` required in `prod`.
+  - `tesseract-ocr` + `tesseract-ocr-eng` and `/data/receipts` volume in `docker/backend.Dockerfile` and `docker-compose.yml`.
+  - `frontend/vercel.json` SPA rewrite and `scripts/backup.sh` for PostgreSQL + receipt backups.
+
+### Changed
+- **Design System & Navigation:** Switched to `Figtree` with tabular numbers, system-first light/dark themes (`#FFFFFF`/`#000000` with `#00B386` primary), top navigation bar + safe-area-aware mobile bottom tab bar; removed sidebar, glass effects, and glow blobs.
+- **Dashboard & Locale:** Reordered dashboard, added real month-over-month deltas from `/api/dashboard/summary`, added `en-IN` grouping for `INR`, and made transaction/analytics date filters timezone-aware.
+- **AI Default & Neon Idle:** Updated default `OPENROUTER_MODEL` to `openrouter/free`; set Hikari `minimum-idle: 0` and `management.health.db.enabled: false` in `application-prod.yml`.
+
+### Fixed
+- Bound `nova.receipt.storage.local-dir` in `application.yml` (previously `local.path`, which caused `ReceiptProperties` to fall back to `./data/receipts` inside containers).
+
 ## [0.10.0] — Phase 8.0: Financial Correctness Foundation
 
 Hardens the existing financial core before automation arrives. Account balances now
