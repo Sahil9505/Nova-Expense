@@ -116,4 +116,93 @@ class RecurringAndSafeToSpendApiTest extends AbstractFinanceApiTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void safeToSpendIncludesOverdueAndWeeklyOccurrencesUpToMonthEnd() throws Exception {
+        String token = register(email(), password).get("accessToken");
+
+        MvcResult accRes = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", "Checking", "type", "CHECKING", "currency", "USD", "balance", 1000))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String accountId = parse(accRes).get("id").asText();
+
+        MvcResult catRes = mockMvc.perform(post("/api/categories")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", "Groceries", "type", "EXPENSE", "color", "#00B386"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String categoryId = parse(catRes).get("id").asText();
+
+        LocalDate firstOfMonth = LocalDate.now().withDayOfMonth(1);
+        LocalDate monthEnd = firstOfMonth.withDayOfMonth(firstOfMonth.lengthOfMonth());
+        int expectedOccurrences = 0;
+        for (LocalDate d = firstOfMonth; !d.isAfter(monthEnd); d = d.plusWeeks(1)) {
+            expectedOccurrences++;
+        }
+
+        mockMvc.perform(post("/api/recurring")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of(
+                                "accountId", accountId,
+                                "categoryId", categoryId,
+                                "type", "EXPENSE",
+                                "amount", 100,
+                                "merchant", "Weekly Market",
+                                "frequency", "WEEKLY",
+                                "nextDueDate", firstOfMonth.toString()))))
+                .andExpect(status().isOk());
+
+        int expectedBills = expectedOccurrences * 100;
+        int expectedSafe = Math.max(0, 1000 - expectedBills);
+
+        mockMvc.perform(get("/api/dashboard/safe-to-spend")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.upcomingBills").value(expectedBills))
+                .andExpect(jsonPath("$.data.safeToSpendTotal").value(expectedSafe));
+    }
+
+    @Test
+    void deleteCategoryRejectsCategoryUsedByRecurringRule() throws Exception {
+        String token = register(email(), password).get("accessToken");
+
+        MvcResult accRes = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", "Checking", "type", "CHECKING", "currency", "USD", "balance", 500))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String accountId = parse(accRes).get("id").asText();
+
+        MvcResult catRes = mockMvc.perform(post("/api/categories")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", "Streaming", "type", "EXPENSE", "color", "#00B386"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String categoryId = parse(catRes).get("id").asText();
+
+        mockMvc.perform(post("/api/recurring")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of(
+                                "accountId", accountId,
+                                "categoryId", categoryId,
+                                "type", "EXPENSE",
+                                "amount", 15,
+                                "merchant", "Music",
+                                "frequency", "MONTHLY",
+                                "nextDueDate", LocalDate.now().toString()))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/categories/" + categoryId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+    }
 }

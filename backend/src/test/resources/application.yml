@@ -17,6 +17,8 @@ spring:
     enabled: false
 
 nova:
+  rate-limit:
+    enabled: false
   cors:
     allowed-origins: "*"
     allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS

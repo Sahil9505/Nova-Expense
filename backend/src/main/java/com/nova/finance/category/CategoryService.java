@@ -6,6 +6,7 @@ import com.nova.common.exception.ResourceNotFoundException;
 import com.nova.finance.category.web.dto.CategoryResponse;
 import com.nova.finance.category.web.dto.CreateCategoryRequest;
 import com.nova.finance.category.web.dto.UpdateCategoryRequest;
+import com.nova.finance.recurring.RecurringTransactionRepository;
 import com.nova.finance.transaction.TransactionRepository;
 import com.nova.user.User;
 import com.nova.user.UserRepository;
@@ -28,16 +29,19 @@ public class CategoryService {
     private final UserRepository userRepository;
     private final CategoryMapper categoryMapper;
     private final TransactionRepository transactionRepository;
+    private final RecurringTransactionRepository recurringTransactionRepository;
 
     public CategoryService(
             CategoryRepository categoryRepository,
             UserRepository userRepository,
             CategoryMapper categoryMapper,
-            TransactionRepository transactionRepository) {
+            TransactionRepository transactionRepository,
+            RecurringTransactionRepository recurringTransactionRepository) {
         this.categoryRepository = categoryRepository;
         this.userRepository = userRepository;
         this.categoryMapper = categoryMapper;
         this.transactionRepository = transactionRepository;
+        this.recurringTransactionRepository = recurringTransactionRepository;
     }
 
     @Transactional(readOnly = true)
@@ -102,6 +106,12 @@ public class CategoryService {
             throw new BadRequestException(
                     "This category is used by " + usage + " transaction" + (usage == 1 ? "" : "s")
                             + " and cannot be deleted.");
+        }
+        long recurringUsage = recurringTransactionRepository.countByCategoryId(id);
+        if (recurringUsage > 0) {
+            throw new BadRequestException(
+                    "This category is used by " + recurringUsage + " recurring rule"
+                            + (recurringUsage == 1 ? "" : "s") + " and cannot be deleted.");
         }
         categoryRepository.delete(category);
     }
