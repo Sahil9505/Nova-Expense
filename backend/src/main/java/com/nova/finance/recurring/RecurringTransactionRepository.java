@@ -16,5 +16,7 @@ public interface RecurringTransactionRepository extends JpaRepository<RecurringT
 
     Optional<RecurringTransaction> findByIdAndUserId(UUID id, UUID userId);
 
-    long countByCategoryId(UUID categoryId);
+    long countByCategoryIdAndActiveTrue(UUID categoryId);
+
+    void deleteByCategoryIdAndActiveFalse(UUID categoryId);
 }

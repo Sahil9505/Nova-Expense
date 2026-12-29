@@ -205,4 +205,48 @@ class RecurringAndSafeToSpendApiTest extends AbstractFinanceApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
     }
+
+    @Test
+    void deleteCategorySucceedsAfterDeletingRecurringRule() throws Exception {
+        String token = register(email(), password).get("accessToken");
+
+        MvcResult accRes = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", "Checking", "type", "CHECKING", "currency", "USD", "balance", 500))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String accountId = parse(accRes).get("id").asText();
+
+        MvcResult catRes = mockMvc.perform(post("/api/categories")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("name", "TempSub", "type", "EXPENSE", "color", "#00B386"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String categoryId = parse(catRes).get("id").asText();
+
+        MvcResult recRes = mockMvc.perform(post("/api/recurring")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of(
+                                "accountId", accountId,
+                                "categoryId", categoryId,
+                                "type", "EXPENSE",
+                                "amount", 15,
+                                "merchant", "Temp",
+                                "frequency", "MONTHLY",
+                                "nextDueDate", LocalDate.now().toString()))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String recurringId = parse(recRes).get("id").asText();
+
+        mockMvc.perform(delete("/api/recurring/" + recurringId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/categories/" + categoryId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+    }
 }

@@ -107,12 +107,14 @@ public class CategoryService {
                     "This category is used by " + usage + " transaction" + (usage == 1 ? "" : "s")
                             + " and cannot be deleted.");
         }
-        long recurringUsage = recurringTransactionRepository.countByCategoryId(id);
+        long recurringUsage = recurringTransactionRepository.countByCategoryIdAndActiveTrue(id);
         if (recurringUsage > 0) {
             throw new BadRequestException(
                     "This category is used by " + recurringUsage + " recurring rule"
                             + (recurringUsage == 1 ? "" : "s") + " and cannot be deleted.");
         }
+        recurringTransactionRepository.deleteByCategoryIdAndActiveFalse(id);
+        recurringTransactionRepository.flush();
         categoryRepository.delete(category);
     }
 
