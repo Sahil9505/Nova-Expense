@@ -44,8 +44,7 @@ nova:
       allowed-extensions: png,jpg,jpeg,webp
     storage:
       backend: local
-      local:
-        path: ${NOVA_RECEIPT_DIR:./data/receipts}
+      local-dir: ${NOVA_RECEIPT_DIR:./data/receipts}
     ocr:
       provider: tesseract
       path: ${TESSERACT_BIN:tesseract}
@@ -65,7 +64,7 @@ nova:
     # with a friendly "not configured" message rather than crashing the app.
     api-key: ${OPENROUTER_API_KEY:unconfigured-placeholder-key}
     # OpenRouter model slug. Override with OPENROUTER_MODEL.
-    model: ${OPENROUTER_MODEL:deepseek/deepseek-chat-v3-0324:free}
+    model: ${OPENROUTER_MODEL:openrouter/free}
     # OpenRouter base URL. OpenAI-compatible providers expose chat under
     # <baseUrl>/v1/chat/completions, so do NOT include the trailing /v1 here
     # (Spring AI appends it). Override with OPENROUTER_BASE_URL to point at any

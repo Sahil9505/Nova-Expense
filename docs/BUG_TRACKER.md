@@ -3,11 +3,20 @@
 Tracks known issues and their resolution. Open bugs block releases; fixed bugs are
 moved to **Fixed Bugs** with the version they were resolved in.
 
-## Open Bugs
+## Open Bugs & Known Issues
 
-None known.
+- **Password reset email (`ForgotPassword.tsx`):** UI shell only; email delivery is not wired to an SMTP/transactional email provider yet.
+- **Frontend `npm audit` advisories:** `react-router` / `react-router-dom` and `zod <4.6.6` have upstream advisories; `zod` major upgrade (`4.x`) was deferred to avoid breaking schema changes.
+- **Browser responsive check:** Visual inspection at `360px` and `1440px` via Chrome DevTools MCP was not run because Chrome remote debugging (`DevToolsActivePort`) was unavailable.
 
 ## Fixed Bugs
+
+### B-DEPLOY-1 — `NOVA_RECEIPT_DIR` property key mismatch in `application.yml`
+- **Severity:** High
+- **Symptom:** Receipt files stored inside Docker were written to `./data/receipts` inside the container instead of the mounted `/data/receipts` volume, causing `GET /api/receipts/{id}/image` to fail with HTTP 500 after container recreate.
+- **Root cause:** `application.yml` configured `nova.receipt.storage.local.path`, whereas `ReceiptProperties.Storage` binds `nova.receipt.storage.local-dir`.
+- **Fix:** Updated `application.yml` to `nova.receipt.storage.local-dir: ${NOVA_RECEIPT_DIR:./data/receipts}` and verified persistence across `docker compose up -d --force-recreate backend`.
+- **Resolved in:** v0.11.0
 
 ### B-INFRA-1 — Analytics API tests were time-dependent (test-only)
 - **Severity:** Low (test-only; no runtime impact)

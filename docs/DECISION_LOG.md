@@ -6,6 +6,33 @@ rationale.
 
 ---
 
+## D-11-1 — Idempotent recurring occurrences via `recurring_occurrences` unique constraint
+
+- **Date:** 2026-12-27
+- **Decision:** Record every `CONFIRMED` or `SKIPPED` recurring occurrence in `recurring_occurrences` with `UNIQUE (recurring_id, due_date)`.
+- **Reason:** Advancing `next_due_date` alone is vulnerable to double-clicks or concurrent requests posting the same bill twice.
+- **Impact:** Confirming or skipping the same `(recurring_id, due_date)` twice is rejected atomically at both the service and database levels.
+
+---
+
+## D-11-2 — Neon Free idle scaling & DB-free liveness
+
+- **Date:** 2026-12-27
+- **Decision:** Set `spring.datasource.hikari.minimum-idle: 0` and `management.health.db.enabled: false` in `application-prod.yml`, and use `/api/health` for container/proxy liveness probes.
+- **Reason:** Periodic health checks that query PostgreSQL keep Neon Free compute awake continuously and exhaust free-tier compute hours.
+- **Impact:** Idle connections close and Neon scales to zero when no user traffic is active.
+
+---
+
+## D-11-3 — In-memory rate limiting for auth and copilot
+
+- **Date:** 2026-12-27
+- **Decision:** Add `RateLimitFilter` (`OncePerRequestFilter`) enforcing per-IP fixed-window limits on `POST /api/auth/login`, `POST /api/auth/register`, and `POST /api/ai/copilot/**`.
+- **Reason:** Single-node deployment on Oracle Always Free Arm VM does not run Redis; an in-memory `ConcurrentHashMap` filter protects auth and AI endpoints with zero extra infrastructure.
+- **Impact:** Configurable via `nova.rate-limit.enabled`; disabled in the `test` profile so MockMvc integration tests sharing `127.0.0.1` are not throttled.
+
+---
+
 ## D-4A-1 — Budget list returns a plain `List`, not Spring pagination
 
 - **Date:** 2026-07-17

@@ -7,6 +7,7 @@ import com.nova.finance.dashboard.DashboardSummaryResponse.CategoryBreakdownItem
 import com.nova.finance.dashboard.DashboardSummaryResponse.MonthlyPoint;
 import com.nova.finance.goal.Goal;
 import com.nova.finance.goal.GoalRepository;
+import com.nova.finance.recurring.RecurringOccurrenceRepository;
 import com.nova.finance.recurring.RecurringTransaction;
 import com.nova.finance.recurring.RecurringTransactionRepository;
 import com.nova.finance.transaction.Transaction;
@@ -47,6 +48,7 @@ public class DashboardService {
     private final TransactionMapper transactionMapper;
     private final UserRepository userRepository;
     private final RecurringTransactionRepository recurringRepository;
+    private final RecurringOccurrenceRepository occurrenceRepository;
     private final GoalRepository goalRepository;
     private final Clock clock;
 
@@ -56,6 +58,7 @@ public class DashboardService {
             TransactionMapper transactionMapper,
             UserRepository userRepository,
             RecurringTransactionRepository recurringRepository,
+            RecurringOccurrenceRepository occurrenceRepository,
             GoalRepository goalRepository,
             Clock clock) {
         this.accountRepository = accountRepository;
@@ -63,6 +66,7 @@ public class DashboardService {
         this.transactionMapper = transactionMapper;
         this.userRepository = userRepository;
         this.recurringRepository = recurringRepository;
+        this.occurrenceRepository = occurrenceRepository;
         this.goalRepository = goalRepository;
         this.clock = clock;
     }
@@ -175,12 +179,25 @@ public class DashboardService {
                 .map(Account::getBalance)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal upcomingBills = recurringRepository
+        BigDecimal upcomingBills = BigDecimal.ZERO;
+        List<RecurringTransaction> activeExpenses = recurringRepository
                 .findByUserIdAndActiveTrueAndNextDueDateLessThanEqualOrderByNextDueDateAsc(userId, monthEnd)
                 .stream()
-                .filter(r -> r.getType() == Type.EXPENSE && !r.getNextDueDate().isBefore(today))
-                .map(RecurringTransaction::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .filter(r -> r.getType() == Type.EXPENSE)
+                .toList();
+        for (RecurringTransaction rule : activeExpenses) {
+            LocalDate due = rule.getNextDueDate();
+            while (!due.isAfter(monthEnd)) {
+                if (!occurrenceRepository.existsByRecurringIdAndDueDate(rule.getId(), due)) {
+                    upcomingBills = upcomingBills.add(rule.getAmount());
+                }
+                LocalDate next = rule.advanceDueDate(due);
+                if (!next.isAfter(due)) {
+                    break;
+                }
+                due = next;
+            }
+        }
 
         BigDecimal plannedGoalContributions = goalRepository.findByUserIdAndActiveOrderByCreatedAtDesc(userId, true)
                 .stream()
